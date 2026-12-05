@@ -41,6 +41,7 @@ export default function NetraAiWorkspacePage() {
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const tmpCounterRef = useRef(0);
 
   async function loadConversations() {
     const res = await fetch("/api/ai", { cache: "no-store" });
@@ -100,13 +101,48 @@ export default function NetraAiWorkspacePage() {
   async function sendPrompt(textToSend?: string) {
     const finalPrompt = (textToSend ?? prompt).trim();
     if (!finalPrompt || busy) return;
+
+    tmpCounterRef.current += 1;
+    const seq = tmpCounterRef.current;
+    const optimisticUserMsg = {
+      id: `tmp-${seq}`,
+      role: "user" as const,
+      content: finalPrompt,
+      createdAt: "",
+    };
+    const prevConvId = activeConvId;
+    if (activeConvId) {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === activeConvId
+            ? { ...c, messages: [...c.messages, optimisticUserMsg] }
+            : c
+        )
+      );
+    } else {
+      const tempId = `tmp-conv-${seq}`;
+      setActiveConvId(tempId);
+      setConversations((prev) => [
+        {
+          id: tempId,
+          userId: user?.id || "",
+          title: finalPrompt.slice(0, 42),
+          messages: [optimisticUserMsg],
+          createdAt: "",
+          updatedAt: "",
+        },
+        ...prev,
+      ]);
+    }
+    setPrompt("");
     setBusy(true);
+
     try {
       const res = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          conversationId: activeConvId || undefined,
+          conversationId: prevConvId && !prevConvId.startsWith("tmp-") ? prevConvId : undefined,
           prompt: finalPrompt,
           uploadedDocumentName: docName || undefined,
           uploadedDocumentText: docText || undefined,
@@ -117,9 +153,14 @@ export default function NetraAiWorkspacePage() {
         notify(data.error || "AI request failed.", "error");
         return;
       }
-      setPrompt("");
-      setActiveConvId(data.conversation.id);
-      await loadConversations();
+      const savedConv = data.conversation as AIConversation;
+      setActiveConvId(savedConv.id);
+      setConversations((prev) => {
+        const filtered = prev.filter(
+          (c) => c.id !== savedConv.id && !c.id.startsWith("tmp-conv-")
+        );
+        return [savedConv, ...filtered];
+      });
     } finally {
       setBusy(false);
     }

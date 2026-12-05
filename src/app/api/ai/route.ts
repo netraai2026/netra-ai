@@ -89,52 +89,58 @@ function buildScopedContext(db: NetraDatabase, user: PublicUser, query: string) 
   };
 }
 
+let externalLlmCooldownUntil = 0;
+
 async function callConfiguredLlm(
   systemPrompt: string,
   userPrompt: string
 ): Promise<{ text: string | null; providerError?: string }> {
+  if (Date.now() < externalLlmCooldownUntil) {
+    return { text: null };
+  }
   const errors: string[] = [];
 
   if (process.env.OPENAI_API_KEY?.trim()) {
-    const model = process.env.NETRA_AI_MODEL?.trim() || "gpt-4o-mini";
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY.trim()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
-    if (res.ok) {
-      const json = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      return { text: json.choices?.[0]?.message?.content ?? null };
+    try {
+      const model = process.env.NETRA_AI_MODEL?.trim() || "gpt-4o-mini";
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY.trim()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          choices?: { message?: { content?: string } }[];
+        };
+        return { text: json.choices?.[0]?.message?.content ?? null };
+      }
+      const errText = await res.text().catch(() => "");
+      errors.push(`OpenAI HTTP ${res.status}: ${errText.slice(0, 120)}`);
+    } catch {
+      errors.push("OpenAI timeout");
     }
-    const errText = await res.text().catch(() => "");
-    errors.push(`OpenAI HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
 
   if (process.env.GEMINI_API_KEY?.trim()) {
-    const key = process.env.GEMINI_API_KEY.trim();
-    const geminiModels = [
-      process.env.NETRA_GEMINI_MODEL?.trim(),
-      "gemini-3.8-flash",
-      "gemini-2.5-flash",
-    ].filter(Boolean) as string[];
-
-    for (const gemModel of geminiModels) {
+    try {
+      const key = process.env.GEMINI_API_KEY.trim();
+      const gemModel = process.env.NETRA_GEMINI_MODEL?.trim() || "gemini-2.5-flash";
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${gemModel}:generateContent?key=${key}`,
         {
           method: "POST",
+          signal: AbortSignal.timeout(3000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -149,9 +155,14 @@ async function callConfiguredLlm(
         return { text: json.candidates?.[0]?.content?.parts?.[0]?.text ?? null };
       }
       const errText = await res.text().catch(() => "");
-      errors.push(`Gemini (${gemModel}) HTTP ${res.status}: ${errText.slice(0, 140)}`);
-      if (res.status !== 404) break;
+      errors.push(`Gemini (${gemModel}) HTTP ${res.status}: ${errText.slice(0, 120)}`);
+    } catch {
+      errors.push("Gemini timeout");
     }
+  }
+
+  if (errors.length > 0) {
+    externalLlmCooldownUntil = Date.now() + 10 * 60 * 1000;
   }
 
   return { text: null, providerError: errors.length ? errors.join(" | ") : undefined };
@@ -258,7 +269,6 @@ export async function POST(req: NextRequest) {
     : undefined;
 
   let assistantReply = "";
-  let providerErrorMsg: string | undefined;
   if (providerStatus.configured) {
     const systemPrompt = [
       "You are NETRA Intelligence, the enterprise AI copilot for NETRA-AI.",
@@ -275,7 +285,6 @@ export async function POST(req: NextRequest) {
 
     const llmRes = await callConfiguredLlm(systemPrompt, wrappedUserPrompt);
     if (llmRes.text) assistantReply = llmRes.text;
-    providerErrorMsg = llmRes.providerError;
   }
 
   if (!assistantReply) {
