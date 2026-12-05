@@ -124,25 +124,34 @@ async function callConfiguredLlm(
 
   if (process.env.GEMINI_API_KEY?.trim()) {
     const key = process.env.GEMINI_API_KEY.trim();
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        }),
+    const geminiModels = [
+      process.env.NETRA_GEMINI_MODEL?.trim(),
+      "gemini-3.8-flash",
+      "gemini-2.5-flash",
+    ].filter(Boolean) as string[];
+
+    for (const gemModel of geminiModels) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${gemModel}:generateContent?key=${key}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          }),
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        return { text: json.candidates?.[0]?.content?.parts?.[0]?.text ?? null };
       }
-    );
-    if (res.ok) {
-      const json = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      return { text: json.candidates?.[0]?.content?.parts?.[0]?.text ?? null };
+      const errText = await res.text().catch(() => "");
+      errors.push(`Gemini (${gemModel}) HTTP ${res.status}: ${errText.slice(0, 140)}`);
+      if (res.status !== 404) break;
     }
-    const errText = await res.text().catch(() => "");
-    errors.push(`Gemini HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
 
   return { text: null, providerError: errors.length ? errors.join(" | ") : undefined };
