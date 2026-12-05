@@ -19,9 +19,85 @@ import {
 } from "@/lib/server/auth";
 import { mutateDb, readDb, resetDbForTests } from "@/lib/server/store";
 
+async function seedTestEmployees() {
+  const now = new Date().toISOString();
+  const pass = hashPassword("NetraWork!2026");
+  await mutateDb((db) => {
+    db.employees.push(
+      {
+        id: "emp-alex",
+        employeeCode: "NTR-001",
+        email: "alex.morgan@netra-ai.io",
+        fullName: "Alex Morgan",
+        departmentId: "dept-sec",
+        teamId: null,
+        designationId: "des-ciso",
+        reportingManagerId: null,
+        joiningDate: "2026-01-01",
+        skills: [],
+        tags: [],
+        bio: "",
+        workLocation: "HQ",
+        employmentType: "full_time",
+        accountStatus: "active",
+        isAdminAccount: false,
+        mfaEnabled: false,
+        passwordHash: pass,
+        roleIds: ["role-manager"],
+        createdAt: now,
+      },
+      {
+        id: "emp-marcus",
+        employeeCode: "NTR-002",
+        email: "marcus.chen@netra-ai.io",
+        fullName: "Marcus Chen",
+        departmentId: "dept-eng",
+        teamId: null,
+        designationId: "des-tech-lead",
+        reportingManagerId: "emp-alex",
+        joiningDate: "2026-01-01",
+        skills: [],
+        tags: [],
+        bio: "",
+        workLocation: "HQ",
+        employmentType: "full_time",
+        accountStatus: "active",
+        isAdminAccount: false,
+        mfaEnabled: false,
+        passwordHash: pass,
+        roleIds: ["role-employee"],
+        createdAt: now,
+      },
+      {
+        id: "emp-elena",
+        employeeCode: "NTR-003",
+        email: "elena.rostova@netra-ai.io",
+        fullName: "Elena Rostova",
+        departmentId: "dept-fin",
+        teamId: null,
+        designationId: "des-fin-mgr",
+        reportingManagerId: null,
+        joiningDate: "2026-01-01",
+        skills: [],
+        tags: [],
+        bio: "",
+        workLocation: "HQ",
+        employmentType: "full_time",
+        accountStatus: "active",
+        isAdminAccount: false,
+        mfaEnabled: false,
+        passwordHash: pass,
+        roleIds: ["role-finance"],
+        createdAt: now,
+      }
+    );
+  });
+}
+
 describe("NETRA-AI Enterprise OS Core Security, RBAC, Finance & Studio", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetDbForTests();
+    await seedTestEmployees();
     delete process.env.NETRA_SUPER_ADMIN_BOOTSTRAP_SECRET;
   });
 
@@ -155,6 +231,31 @@ describe("NETRA-AI Enterprise OS Core Security, RBAC, Finance & Studio", () => {
   });
 
   it("distinguishes estimated, approved, and paid financial figures and persists Studio versions", async () => {
+    await mutateDb((draft) => {
+      draft.budgets.push({
+        id: "bud-test",
+        title: "Test Budget",
+        fiscalYear: "FY26",
+        scopeType: "company",
+        departmentId: null,
+        projectId: null,
+        estimatedAmount: 50000,
+        approvedAmount: 45000,
+        status: "approved",
+        createdAt: new Date().toISOString(),
+      });
+      draft.payments.push({
+        id: "pay-test",
+        direction: "outbound",
+        referenceType: "expense",
+        referenceId: "exp-test",
+        amount: 5000,
+        paymentMethod: "ACH",
+        transactionReference: "TX-1",
+        verifiedBy: "emp-elena",
+        paidAt: new Date().toISOString(),
+      });
+    });
     const db = readDb();
     const approvedBudgets = db.budgets
       .filter((b) => b.status === "approved")

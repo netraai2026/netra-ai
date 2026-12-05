@@ -73,17 +73,12 @@ const ICON_BY_KEY: Record<string, React.ElementType> = {
 };
 
 const ADMIN_NAV = [
-  { label: "Admin Overview", route: "/admin", module: "employees" as PortalModule },
-  { label: "Super Admin Studio", route: "/admin/studio", module: "studio" as PortalModule },
-  { label: "Employees & Lifecycle", route: "/admin/employees", module: "employees" as PortalModule },
-  { label: "Departments & Designations", route: "/admin/departments", module: "departments" as PortalModule },
-  { label: "Roles & RBAC Matrix", route: "/admin/roles", module: "roles" as PortalModule },
-  { label: "Approvals Queue", route: "/admin/approvals", module: "approvals" as PortalModule },
-  { label: "Finance Governance", route: "/admin/finance", module: "finance" as PortalModule },
-  { label: "Analytics & Exports", route: "/admin/analytics", module: "analytics" as PortalModule },
-  { label: "Security & MFA", route: "/admin/security", module: "security" as PortalModule },
-  { label: "Audit Logs", route: "/admin/audit", module: "audit" as PortalModule },
-  { label: "Integrations", route: "/admin/integrations", module: "studio" as PortalModule },
+  { label: "Admin Home", route: "/admin", module: "employees" as PortalModule },
+  { label: "Team & Members", route: "/admin/employees", module: "employees" as PortalModule },
+  { label: "Roles & Access", route: "/admin/roles", module: "roles" as PortalModule },
+  { label: "Departments", route: "/admin/departments", module: "departments" as PortalModule },
+  { label: "Approvals", route: "/admin/approvals", module: "approvals" as PortalModule },
+  { label: "Portal Studio", route: "/admin/studio", module: "studio" as PortalModule },
 ];
 
 export function PortalShell({

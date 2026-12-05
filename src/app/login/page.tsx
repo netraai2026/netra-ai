@@ -133,34 +133,6 @@ export default function EmployeeLoginPage() {
             </MagneticButton>
           </form>
 
-          {process.env.NODE_ENV !== "production" && (
-            <div className="rounded-xl bg-[#121214] border border-[#BFC2C7]/12 p-3 text-[11.5px] space-y-1.5">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-[#929292]">
-                Local Workspace Demo Accounts (Password: NetraWork!2026)
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { label: "Alex Morgan (Mgr)", email: "alex.morgan@netra-ai.io" },
-                  { label: "Elena Rostova (Fin)", email: "elena.rostova@netra-ai.io" },
-                  { label: "Dr. Priya Nair (Res)", email: "priya.nair@netra-ai.io" },
-                  { label: "Marcus Chen (Eng)", email: "marcus.chen@netra-ai.io" },
-                ].map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => {
-                      setEmail(acc.email);
-                      setPassword("NetraWork!2026");
-                    }}
-                    className="text-left px-2 py-1 rounded bg-[#171717] hover:bg-[#1D1D1F] border border-[#BFC2C7]/10 text-[11px] text-[#BFC2C7] truncate"
-                  >
-                    {acc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           <div className="flex items-center justify-between text-[12px] pt-2 border-t border-[#BFC2C7]/10 text-[#929292]">
             <Link href="/reset-password" className="hover:text-white">
               Forgot password?
