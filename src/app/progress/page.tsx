@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { TrendingUp, Plus } from "lucide-react";
+import { TrendingUp, Plus, Upload, GitBranch } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -15,29 +15,74 @@ export default function DailyProgressPage() {
   const [plannedNext, setPlannedNext] = useState("");
   const [blockers, setBlockers] = useState("");
   const [confidence, setConfidence] = useState(5);
+  const [uploadedFile, setUploadedFile] = useState<{
+    fileName: string;
+    base64Content: string;
+    mimeType: string;
+    fileSize: number;
+  } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setUploadedFile(null);
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      notify("File size must be under 4 MB for direct GitHub sync.", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      setUploadedFile({
+        fileName: file.name,
+        base64Content: base64,
+        mimeType: file.type || "application/octet-stream",
+        fileSize: file.size,
+      });
+    };
+    reader.readAsDataURL(file);
+  }
 
   async function submitDaily(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/submissions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "daily_report",
-        accomplishments,
-        plannedNext,
-        blockers: blockers || "None",
-        confidence,
-      }),
-    });
-    if (!res.ok) {
-      notify("Unable to log daily report.", "error");
-      return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "daily_report",
+          accomplishments,
+          plannedNext,
+          blockers: blockers || "None",
+          confidence,
+          uploadedFile: uploadedFile || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        notify(json.error || "Unable to log daily report.", "error");
+        return;
+      }
+      setAccomplishments("");
+      setPlannedNext("");
+      setBlockers("");
+      setUploadedFile(null);
+      if (json.githubSync?.committed) {
+        notify(`Daily log & file committed to GitHub (${json.githubSync.repoFullName}).`, "success");
+      } else if (json.githubSync?.note) {
+        notify(`Daily report recorded. ${json.githubSync.note}`, "success");
+      } else {
+        notify("Daily report recorded.", "success");
+      }
+      await reload();
+    } finally {
+      setSubmitting(false);
     }
-    setAccomplishments("");
-    setPlannedNext("");
-    setBlockers("");
-    notify("Daily report recorded.", "success");
-    await reload();
   }
 
   return (
@@ -93,12 +138,20 @@ export default function DailyProgressPage() {
                   <option value={1}>Confidence: 1 / 5 (Blocked)</option>
                 </select>
               </div>
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 bg-[#121215] border border-dashed border-[#BFC2C7]/30 hover:border-white/50 rounded-xl px-3 py-2 text-[12.5px] text-[#BFC2C7] cursor-pointer">
+                  <Upload className="w-4 h-4 text-[#D7193F] shrink-0" />
+                  <span className="truncate">
+                    {uploadedFile ? `Attached: ${uploadedFile.fileName}` : "Upload Daily Work File (auto-commits to GitHub)"}
+                  </span>
+                  <input type="file" onChange={handleFileChange} className="hidden" />
+                </label>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-white font-semibold text-[12.5px]"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-white font-semibold text-[12.5px] disabled:opacity-60"
                 >
-                  Submit Daily Log
+                  {submitting ? "Uploading & Saving..." : "Submit Daily Log"}
                 </button>
               </div>
             </form>
@@ -123,6 +176,21 @@ export default function DailyProgressPage() {
                     <div>Next: <span className="text-white">{r.plannedNext || "—"}</span></div>
                     <div>Blockers: <span className="text-white">{r.blockers || "None"}</span></div>
                   </div>
+                  {(r.attachmentName || r.githubReference) && (
+                    <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-mono text-[#BFC2C7] pt-1 border-t border-[#BFC2C7]/10">
+                      {r.attachmentName && <span>File: {r.attachmentName}</span>}
+                      {r.githubReference && (
+                        <a
+                          href={r.githubReference}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+                        >
+                          <GitBranch className="w-3.5 h-3.5" /> View in GitHub
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </SpotlightCard>
               );
             })}

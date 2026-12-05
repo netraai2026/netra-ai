@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Shield, Users, Building2, KeyRound, FileCheck2, BarChart3, Lock, Sparkles } from "lucide-react";
+import { Shield, Users, Building2, KeyRound, FileCheck2, BarChart3, Lock, Sparkles, GitBranch } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { AnimatedCounter, PageTransition, SkeletonBlock, SpotlightCard } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -25,12 +25,20 @@ export default function AdminOverviewPage() {
                 Administration Dashboard
               </h1>
             </div>
-            <Link
-              href="/admin/studio"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D7193F] text-white font-display font-semibold text-[12.5px]"
-            >
-              <Sparkles className="w-4 h-4" /> Open Super Admin Studio
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/github"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#17171C] border border-[#BFC2C7]/25 hover:border-white text-white font-display font-semibold text-[12.5px]"
+              >
+                <GitBranch className="w-4 h-4 text-[#D7193F]" /> Connect GitHub Repo
+              </Link>
+              <Link
+                href="/admin/studio"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D7193F] text-white font-display font-semibold text-[12.5px]"
+              >
+                <Sparkles className="w-4 h-4" /> Open Super Admin Studio
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

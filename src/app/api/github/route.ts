@@ -24,20 +24,43 @@ export async function GET() {
   });
 }
 
+function parseGitHubRepoFullName(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\.git$/i, "");
+  if (!trimmed) return null;
+  if (trimmed.includes("github.com")) {
+    try {
+      const normalized = trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+      const url = new URL(normalized);
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (parts.length >= 2) {
+        return `${parts[0]}/${parts[1]}`;
+      }
+    } catch {
+      return null;
+    }
+  }
+  const parts = trimmed.split("/").filter(Boolean);
+  if (parts.length === 2) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requirePermission("github", "manage");
   if (!auth.ok) return auth.response;
 
   const body = (await req.json().catch(() => ({}))) as {
     fullName?: string;
+    repoUrl?: string;
     branch?: string;
     githubToken?: string;
     projectId?: string;
   };
-  const repoFull = body.fullName?.trim();
-  if (!repoFull || !repoFull.includes("/")) {
+  const repoFull = parseGitHubRepoFullName(body.repoUrl || body.fullName || "");
+  if (!repoFull) {
     return NextResponse.json(
-      { error: "Repository fullName (owner/repo) is required." },
+      { error: "Enter a valid GitHub repository link (e.g. https://github.com/owner/repo) or owner/repo." },
       { status: 400 }
     );
   }

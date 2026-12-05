@@ -288,6 +288,8 @@ export interface DailyReport {
   plannedNext: string;
   blockers: string;
   confidence: number;
+  attachmentName?: string;
+  githubReference?: string;
   createdAt: string;
 }
 

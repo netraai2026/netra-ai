@@ -29,6 +29,7 @@ export default function GitHubHubPage() {
   const [branch, setBranch] = useState("main");
   const [githubToken, setGithubToken] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showConnectForm, setShowConnectForm] = useState(true);
 
   async function loadGitHub() {
     try {
@@ -108,10 +109,19 @@ export default function GitHubHubPage() {
                 GitHub Development Hub
               </h1>
             </div>
-            <StatusBadge
-              label={config?.configured ? "GITHUB APP CONNECTED" : "CONNECTION REQUIRED"}
-              tone={config?.configured ? "success" : "warning"}
-            />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowConnectForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-white font-display font-semibold text-[12.5px]"
+              >
+                <GitBranch className="w-4 h-4" /> Connect GitHub Repo
+              </button>
+              <StatusBadge
+                label={config?.configured ? "GITHUB APP CONNECTED" : "CONNECTION REQUIRED"}
+                tone={config?.configured ? "success" : "warning"}
+              />
+            </div>
           </div>
 
           {!config?.configured ? (
@@ -140,42 +150,44 @@ export default function GitHubHubPage() {
             </SpotlightCard>
           )}
 
-          <SpotlightCard className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-semibold text-white flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#BFC2C7]" /> Connect & Synchronise Repository
-              </h2>
-            </div>
-            <form onSubmit={triggerSync} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-              <input
-                required
-                value={repoName}
-                onChange={(e) => setRepoName(e.target.value)}
-                placeholder="owner/repository (e.g. netraai2026/netra-ai)"
-                className="md:col-span-2 bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
-              />
-              <input
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                placeholder="Branch (e.g. main)"
-                className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
-              />
-              <input
-                type="password"
-                value={githubToken}
-                onChange={(e) => setGithubToken(e.target.value)}
-                placeholder={config?.hasToken ? "Token saved (leave blank to keep)" : "GitHub PAT (repo scope)"}
-                className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
-              />
-              <button
-                type="submit"
-                disabled={saving}
-                className="md:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#090909] font-semibold text-[12.5px] disabled:opacity-60"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> {saving ? "Verifying & Connecting..." : "Save & Connect Repository"}
-              </button>
-            </form>
-          </SpotlightCard>
+          {showConnectForm && (
+            <SpotlightCard className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-semibold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#BFC2C7]" /> Connect Repository via GitHub Link
+                </h2>
+              </div>
+              <form onSubmit={triggerSync} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+                <input
+                  required
+                  value={repoName}
+                  onChange={(e) => setRepoName(e.target.value)}
+                  placeholder="Paste GitHub repo link (https://github.com/owner/repo) or owner/repo"
+                  className="md:col-span-2 bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+                />
+                <input
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                  placeholder="Branch (e.g. main)"
+                  className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+                />
+                <input
+                  type="password"
+                  value={githubToken}
+                  onChange={(e) => setGithubToken(e.target.value)}
+                  placeholder={config?.hasToken ? "Token saved (leave blank to keep)" : "GitHub PAT (repo scope)"}
+                  className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="md:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#090909] font-semibold text-[12.5px] disabled:opacity-60"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> {saving ? "Verifying & Connecting..." : "Connect GitHub Repo"}
+                </button>
+              </form>
+            </SpotlightCard>
+          )}
 
           {repos.length === 0 ? (
             <EmptyState

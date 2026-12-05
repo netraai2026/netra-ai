@@ -39,6 +39,14 @@ const dailyReportSchema = z.object({
   plannedNext: z.string().optional(),
   blockers: z.string().optional(),
   confidence: z.number().min(1).max(5).optional(),
+  uploadedFile: z
+    .object({
+      fileName: z.string().min(1),
+      base64Content: z.string().min(1),
+      mimeType: z.string().optional(),
+      fileSize: z.number().optional(),
+    })
+    .optional(),
 });
 
 const reviewSchema = z.object({
@@ -72,6 +80,42 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid daily report payload." }, { status: 400 });
     }
+    const today = new Date().toISOString().slice(0, 10);
+    let githubSync: Awaited<ReturnType<typeof commitFileToConnectedGitHub>> | null = null;
+    if (parsed.data.uploadedFile) {
+      githubSync = await commitFileToConnectedGitHub({
+        fileName: parsed.data.uploadedFile.fileName,
+        base64Content: parsed.data.uploadedFile.base64Content,
+        folder: "daily-reports",
+        commitMessage: `chore(daily-report): ${today} by ${auth.user.fullName} (${parsed.data.uploadedFile.fileName})`,
+        authorName: auth.user.fullName,
+      });
+    } else {
+      const md = [
+        `# Daily Progress Report — ${today}`,
+        ``,
+        `**Member:** ${auth.user.fullName} (${auth.user.email})`,
+        `**Confidence:** ${parsed.data.confidence ?? 4}/5`,
+        ``,
+        `## Accomplishments`,
+        parsed.data.accomplishments.trim(),
+        ``,
+        `## Planned Next`,
+        parsed.data.plannedNext?.trim() || "—",
+        ``,
+        `## Blockers`,
+        parsed.data.blockers?.trim() || "None",
+      ].join("\n");
+      const safeUser = (auth.user.employeeCode || auth.user.fullName).replace(/[^a-zA-Z0-9._-]/g, "-");
+      githubSync = await commitFileToConnectedGitHub({
+        fileName: `${safeUser}-daily-report.md`,
+        base64Content: Buffer.from(md, "utf8").toString("base64"),
+        folder: "daily-reports",
+        commitMessage: `chore(daily-report): ${today} by ${auth.user.fullName}`,
+        authorName: auth.user.fullName,
+      });
+    }
+
     const report = await mutateDb((db) => {
       const now = new Date().toISOString();
       const dr = {
@@ -82,6 +126,8 @@ export async function POST(req: NextRequest) {
         plannedNext: parsed.data.plannedNext?.trim() || "",
         blockers: parsed.data.blockers?.trim() || "None",
         confidence: parsed.data.confidence ?? 4,
+        attachmentName: parsed.data.uploadedFile?.fileName,
+        githubReference: githubSync?.fileUrl,
         createdAt: now,
       };
       db.dailyReports.unshift(dr);
@@ -92,11 +138,11 @@ export async function POST(req: NextRequest) {
         module: "progress",
         resourceId: dr.id,
         severity: "info",
-        metadata: { date: dr.reportDate },
+        metadata: { date: dr.reportDate, githubCommitted: Boolean(githubSync?.committed) },
       });
       return dr;
     });
-    return NextResponse.json({ dailyReport: report }, { status: 201 });
+    return NextResponse.json({ dailyReport: report, githubSync }, { status: 201 });
   }
 
   const parsed = submissionSchema.safeParse(body);
@@ -111,6 +157,30 @@ export async function POST(req: NextRequest) {
       base64Content: parsed.data.uploadedFile.base64Content,
       folder: "submissions",
       commitMessage: `feat(submissions): ${parsed.data.title.trim()} (${parsed.data.uploadedFile.fileName})`,
+      authorName: auth.user.fullName,
+    });
+  } else {
+    const md = [
+      `# ${parsed.data.title.trim()}`,
+      ``,
+      `**Type:** ${parsed.data.submissionType}`,
+      `**Author:** ${auth.user.fullName} (${auth.user.email})`,
+      `**Date:** ${new Date().toISOString().slice(0, 10)}`,
+      ``,
+      `## Description`,
+      parsed.data.description.trim(),
+    ].join("\n");
+    const slug = parsed.data.title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 48) || "submission";
+    githubSync = await commitFileToConnectedGitHub({
+      fileName: `${slug}.md`,
+      base64Content: Buffer.from(md, "utf8").toString("base64"),
+      folder: "submissions",
+      commitMessage: `feat(submissions): ${parsed.data.title.trim()}`,
       authorName: auth.user.fullName,
     });
   }
