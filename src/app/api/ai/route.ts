@@ -93,6 +93,8 @@ async function callConfiguredLlm(
   systemPrompt: string,
   userPrompt: string
 ): Promise<{ text: string | null; providerError?: string }> {
+  const errors: string[] = [];
+
   if (process.env.OPENAI_API_KEY?.trim()) {
     const model = process.env.NETRA_AI_MODEL?.trim() || "gpt-4o-mini";
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -117,7 +119,7 @@ async function callConfiguredLlm(
       return { text: json.choices?.[0]?.message?.content ?? null };
     }
     const errText = await res.text().catch(() => "");
-    return { text: null, providerError: `OpenAI API HTTP ${res.status}: ${errText.slice(0, 180)}` };
+    errors.push(`OpenAI HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
 
   if (process.env.GEMINI_API_KEY?.trim()) {
@@ -139,10 +141,11 @@ async function callConfiguredLlm(
       };
       return { text: json.candidates?.[0]?.content?.parts?.[0]?.text ?? null };
     }
-    return { text: null, providerError: `Gemini API HTTP ${res.status}` };
+    const errText = await res.text().catch(() => "");
+    errors.push(`Gemini HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
 
-  return { text: null };
+  return { text: null, providerError: errors.length ? errors.join(" | ") : undefined };
 }
 
 export async function GET() {
