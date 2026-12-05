@@ -59,6 +59,7 @@ export async function hydrateDb(force = false): Promise<NetraDatabase> {
   const now = Date.now();
   if (
     !force &&
+    !isSupabaseAdminConfigured() &&
     globalForNetra.__netraDbCache &&
     globalForNetra.__netraLastHydrateMs &&
     now - globalForNetra.__netraLastHydrateMs < 3000

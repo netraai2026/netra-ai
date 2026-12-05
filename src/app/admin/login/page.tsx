@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Shield, Lock, KeyRound, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { NetraLogo } from "@/components/brand/netra-logo";
 import { NetworkIntelligenceBackdrop } from "@/components/visuals/netra-signature-visuals";
@@ -10,7 +9,6 @@ import { MagneticButton, PageTransition } from "@/components/ui/motion-primitive
 import { useNetraApp } from "@/components/providers/app-providers";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const { refreshSession, notify } = useNetraApp();
 
   const [bootstrapStatus, setBootstrapStatus] = useState<{
@@ -71,7 +69,7 @@ export default function AdminLoginPage() {
       }
       await refreshSession();
       notify("Administrative session verified.", "success");
-      router.replace("/admin/studio");
+      window.location.assign("/admin/studio");
     } catch {
       setError("Network error during administrative sign-in.");
     } finally {
@@ -102,7 +100,7 @@ export default function AdminLoginPage() {
       }
       await refreshSession();
       notify("Initial Super Admin provisioned. Bootstrap secret permanently invalidated.", "success");
-      router.replace("/admin/studio");
+      window.location.assign("/admin/studio");
     } catch {
       setError("Network error during Super Admin bootstrap.");
     } finally {

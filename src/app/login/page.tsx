@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Lock, ArrowRight, ShieldAlert, KeyRound } from "lucide-react";
 import { NetraLogo } from "@/components/brand/netra-logo";
 import { NetworkIntelligenceBackdrop } from "@/components/visuals/netra-signature-visuals";
@@ -10,7 +9,6 @@ import { MagneticButton, PageTransition } from "@/components/ui/motion-primitive
 import { useNetraApp } from "@/components/providers/app-providers";
 
 export default function EmployeeLoginPage() {
-  const router = useRouter();
   const { refreshSession, notify } = useNetraApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,7 +45,7 @@ export default function EmployeeLoginPage() {
       }
       await refreshSession();
       notify(`Welcome back, ${data.user.fullName}`, "success");
-      router.replace("/my-netra");
+      window.location.assign("/my-netra");
     } catch {
       setError("Network error while signing in.");
     } finally {
