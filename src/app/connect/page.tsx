@@ -45,6 +45,23 @@ function formatDayLabel(iso: string): string {
   return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 }
 
+function isUserOnline(lastSeenAt?: string): boolean {
+  if (!lastSeenAt) return false;
+  return Date.now() - new Date(lastSeenAt).getTime() < 2 * 60 * 1000;
+}
+
+function formatLastSeen(lastSeenAt?: string): string {
+  if (!lastSeenAt) return "offline";
+  if (isUserOnline(lastSeenAt)) return "online";
+  const d = new Date(lastSeenAt);
+  const today = new Date();
+  const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === today.toDateString()) {
+    return `last seen today at ${timeStr}`;
+  }
+  return `last seen ${d.toLocaleDateString([], { day: "numeric", month: "short" })} at ${timeStr}`;
+}
+
 export default function NetraConnectPage() {
   const { data, loading, reload } = useWorkspace();
   const { notify } = useNetraApp();
@@ -68,6 +85,22 @@ export default function NetraConnectPage() {
     return () => clearInterval(id);
   }, [reload]);
 
+  useEffect(() => {
+    void fetch("/api/collaboration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domain: "connect_presence" }),
+    }).catch(() => {});
+    const id = setInterval(() => {
+      void fetch("/api/collaboration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domain: "connect_presence" }),
+      }).catch(() => {});
+    }, 20000);
+    return () => clearInterval(id);
+  }, []);
+
   const activeChannelId = selectedChannelId || data?.channels[0]?.id || "";
   const activeChannel = useMemo(
     () => data?.channels.find((c) => c.id === activeChannelId),
@@ -78,6 +111,21 @@ export default function NetraConnectPage() {
     () => (data?.messages || []).filter((m) => m.channelId === activeChannelId),
     [data, activeChannelId]
   );
+
+  useEffect(() => {
+    if (!data || !activeChannelId) return;
+    const hasUnread = channelMessages.some(
+      (m) => m.senderId !== data.user.id && !(m.readBy || []).includes(data.user.id)
+    );
+    if (!hasUnread) return;
+    void fetch("/api/collaboration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domain: "connect_mark_read", channelId: activeChannelId }),
+    })
+      .then(() => reload())
+      .catch(() => {});
+  }, [activeChannelId, channelMessages, data, reload]);
 
   const pinnedMessages = useMemo(
     () => channelMessages.filter((m) => m.isPinned),
@@ -322,7 +370,14 @@ export default function NetraConnectPage() {
                 </div>
               )}
               {dmChannels.map((ch) => {
-                const last = data.messages.filter((m) => m.channelId === ch.id).at(-1);
+                const chMsgs = data.messages.filter((m) => m.channelId === ch.id);
+                const last = chMsgs.at(-1);
+                const unreadCount = chMsgs.filter(
+                  (m) => m.senderId !== data.user.id && !(m.readBy || []).includes(data.user.id)
+                ).length;
+                const otherId = ch.memberIds.find((id) => id !== data.user.id);
+                const otherEmp = data.employees.find((e) => e.id === otherId);
+                const otherOnline = isUserOnline(otherEmp?.lastSeenAt);
                 const displayName = getChannelDisplayName(ch);
                 const active = ch.id === activeChannelId;
                 return (
@@ -336,19 +391,28 @@ export default function NetraConnectPage() {
                   >
                     <div className="relative w-10 h-10 rounded-full bg-[#005C4B] text-white font-semibold text-[13px] flex items-center justify-center shrink-0">
                       {getInitials(displayName)}
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#00A884] border-2 border-[#111B21] absolute bottom-0 right-0" />
+                      {otherOnline && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#00A884] border-2 border-[#111B21] absolute bottom-0 right-0" />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[13.5px] font-medium text-[#E9EDEF] truncate">{displayName}</span>
                         {last && (
-                          <span className="text-[10.5px] text-[#8696A0] shrink-0">
+                          <span className={`text-[10.5px] shrink-0 ${unreadCount > 0 ? "text-[#00A884] font-semibold" : "text-[#8696A0]"}`}>
                             {new Date(last.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         )}
                       </div>
-                      <div className="text-[12px] text-[#8696A0] truncate mt-0.5">
-                        {last ? last.body : "Tap to start chatting"}
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-[12px] text-[#8696A0] truncate">
+                          {last ? last.body : "Tap to start chatting"}
+                        </span>
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-[#00A884] text-[#111B21] text-[10.5px] font-bold flex items-center justify-center shrink-0">
+                            {unreadCount}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -359,7 +423,11 @@ export default function NetraConnectPage() {
                 Groups & Channels
               </div>
               {groupChannels.map((ch) => {
-                const last = data.messages.filter((m) => m.channelId === ch.id).at(-1);
+                const chMsgs = data.messages.filter((m) => m.channelId === ch.id);
+                const last = chMsgs.at(-1);
+                const unreadCount = chMsgs.filter(
+                  (m) => m.senderId !== data.user.id && !(m.readBy || []).includes(data.user.id)
+                ).length;
                 const active = ch.id === activeChannelId;
                 return (
                   <button
@@ -377,13 +445,20 @@ export default function NetraConnectPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[13.5px] font-medium text-[#E9EDEF] truncate">{ch.name}</span>
                         {last && (
-                          <span className="text-[10.5px] text-[#8696A0] shrink-0">
+                          <span className={`text-[10.5px] shrink-0 ${unreadCount > 0 ? "text-[#00A884] font-semibold" : "text-[#8696A0]"}`}>
                             {new Date(last.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         )}
                       </div>
-                      <div className="text-[12px] text-[#8696A0] truncate mt-0.5">
-                        {last ? last.body : `${ch.memberIds.length} members`}
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-[12px] text-[#8696A0] truncate">
+                          {last ? last.body : `${ch.memberIds.length} members`}
+                        </span>
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-[#00A884] text-[#111B21] text-[10.5px] font-bold flex items-center justify-center shrink-0">
+                            {unreadCount}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -404,11 +479,23 @@ export default function NetraConnectPage() {
                   <div className="text-[14.5px] font-semibold text-[#E9EDEF] truncate">
                     {activeChannel ? getChannelDisplayName(activeChannel) : "Select a chat"}
                   </div>
-                  <div className="text-[11px] text-[#8696A0]">
-                    {activeChannel?.channelType === "dm"
-                      ? "online"
-                      : `${activeChannel?.memberIds.length || 0} participants`}
-                  </div>
+                  {(() => {
+                    if (activeChannel?.channelType !== "dm") {
+                      return (
+                        <div className="text-[11px] text-[#8696A0]">
+                          {activeChannel?.memberIds.length || 0} participants
+                        </div>
+                      );
+                    }
+                    const otherId = activeChannel.memberIds.find((id) => id !== data.user.id);
+                    const otherEmp = data.employees.find((e) => e.id === otherId);
+                    const online = isUserOnline(otherEmp?.lastSeenAt);
+                    return (
+                      <div className={`text-[11px] ${online ? "text-[#00A884] font-medium" : "text-[#8696A0]"}`}>
+                        {formatLastSeen(otherEmp?.lastSeenAt)}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
               {pinnedMessages.length > 0 && (
@@ -508,7 +595,23 @@ export default function NetraConnectPage() {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}
-                              {isMine && <CheckCheck className="w-3.5 h-3.5 text-[#53BDEB]" />}
+                              {isMine && (
+                                <span
+                                  title={
+                                    msg.readBy?.some((id) => id !== data.user.id)
+                                      ? "Seen"
+                                      : "Delivered"
+                                  }
+                                >
+                                  <CheckCheck
+                                    className={`w-3.5 h-3.5 ${
+                                      msg.readBy?.some((id) => id !== data.user.id)
+                                        ? "text-[#53BDEB]"
+                                        : "text-[#8696A0]"
+                                    }`}
+                                  />
+                                </span>
+                              )}
                             </span>
                           </div>
 

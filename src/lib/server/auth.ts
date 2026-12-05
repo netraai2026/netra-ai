@@ -60,6 +60,7 @@ export function toPublicUser(db: NetraDatabase, emp: EmployeeProfile): PublicUse
     isSuperAdmin,
     permissions: Array.from(permMap.values()),
     lastLoginAt: emp.lastLoginAt,
+    lastSeenAt: emp.lastSeenAt || emp.lastLoginAt,
   };
 }
 

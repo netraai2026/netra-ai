@@ -52,6 +52,9 @@ export async function POST(req: NextRequest) {
       if (ch.channelType !== "company" && !ch.memberIds.includes(auth.user.id)) {
         return { ok: false as const, status: 403, error: "Forbidden: not a member of this channel." };
       }
+      const now = new Date().toISOString();
+      const sender = db.employees.find((e) => e.id === auth.user.id);
+      if (sender) sender.lastSeenAt = now;
       const msg = {
         id: `msg-${crypto.randomUUID().slice(0, 8)}`,
         channelId,
@@ -62,13 +65,40 @@ export async function POST(req: NextRequest) {
         attachmentDataUrl,
         reactions: {},
         isPinned: false,
-        createdAt: new Date().toISOString(),
+        readBy: [auth.user.id],
+        createdAt: now,
       };
       db.messages.push(msg);
       return { ok: true as const, message: msg };
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ message: result.message }, { status: 201 });
+  }
+
+  if (domain === "connect_mark_read") {
+    const channelId = String(body.channelId || "");
+    await mutateDb((db) => {
+      const now = new Date().toISOString();
+      const me = db.employees.find((e) => e.id === auth.user.id);
+      if (me) me.lastSeenAt = now;
+      for (const m of db.messages) {
+        if (m.channelId === channelId) {
+          if (!m.readBy) m.readBy = [m.senderId];
+          if (!m.readBy.includes(auth.user.id)) {
+            m.readBy.push(auth.user.id);
+          }
+        }
+      }
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (domain === "connect_presence") {
+    await mutateDb((db) => {
+      const me = db.employees.find((e) => e.id === auth.user.id);
+      if (me) me.lastSeenAt = new Date().toISOString();
+    });
+    return NextResponse.json({ ok: true });
   }
 
   if (domain === "connect_pin") {
@@ -278,14 +308,27 @@ export async function POST(req: NextRequest) {
     const description = String(body.description || "").trim();
     const lessonTitle = String(body.lessonTitle || "Module 1: Overview").trim();
     const lessonContent = String(body.lessonContent || "Course content.").trim();
+    const departmentTrack = String(body.departmentTrack || body.track || "General").trim();
+    const youtubeUrl = body.youtubeUrl ? String(body.youtubeUrl).trim() : "";
+    const resourceLinks = Array.isArray(body.resourceLinks)
+      ? body.resourceLinks
+          .map((r: unknown) => {
+            const item = r as { label?: string; url?: string };
+            return item?.url ? { label: String(item.label || item.url), url: String(item.url) } : null;
+          })
+          .filter((x): x is { label: string; url: string } => Boolean(x))
+      : [];
     if (!title) return NextResponse.json({ error: "Course title required." }, { status: 400 });
     const course = await mutateDb((db) => {
       const c = {
         id: `crs-${crypto.randomUUID().slice(0, 8)}`,
         code: `NTR-ACAD-${101 + db.courses.length}`,
         title,
-        description: description || "Internal training course",
-        track: String(body.track || "General"),
+        description: description || "Department training & YouTube playlist",
+        track: departmentTrack,
+        departmentTrack,
+        youtubeUrl: youtubeUrl || undefined,
+        resourceLinks,
         difficulty: (String(body.difficulty || "foundational") as "foundational" | "intermediate" | "advanced"),
         estimatedMinutes: 30,
         lessons: [{ id: `les-${crypto.randomUUID().slice(0, 6)}`, title: lessonTitle, content: lessonContent, durationMinutes: 30 }],
@@ -296,6 +339,44 @@ export async function POST(req: NextRequest) {
       return c;
     });
     return NextResponse.json({ course }, { status: 201 });
+  }
+
+  if (domain === "academy_update") {
+    const courseId = String(body.courseId || "");
+    const course = await mutateDb((db) => {
+      const c = db.courses.find((x) => x.id === courseId);
+      if (!c) return null;
+      if (body.title) c.title = String(body.title).trim();
+      if (body.description !== undefined) c.description = String(body.description).trim();
+      if (body.departmentTrack) {
+        c.departmentTrack = String(body.departmentTrack).trim();
+        c.track = c.departmentTrack;
+      }
+      if (body.youtubeUrl !== undefined) c.youtubeUrl = String(body.youtubeUrl).trim() || undefined;
+      if (Array.isArray(body.resourceLinks)) {
+        c.resourceLinks = body.resourceLinks
+          .map((r: unknown) => {
+            const item = r as { label?: string; url?: string };
+            return item?.url ? { label: String(item.label || item.url), url: String(item.url) } : null;
+          })
+          .filter((x): x is { label: string; url: string } => Boolean(x));
+      }
+      return c;
+    });
+    if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 });
+    return NextResponse.json({ course });
+  }
+
+  if (domain === "academy_delete") {
+    const courseId = String(body.courseId || "");
+    const deleted = await mutateDb((db) => {
+      const idx = db.courses.findIndex((x) => x.id === courseId);
+      if (idx === -1) return false;
+      db.courses.splice(idx, 1);
+      return true;
+    });
+    if (!deleted) return NextResponse.json({ error: "Course not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
   }
 
   if (domain === "academy_progress") {

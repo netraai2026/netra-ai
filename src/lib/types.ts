@@ -106,6 +106,7 @@ export interface EmployeeProfile {
   passwordHash: string;
   roleIds: string[];
   lastLoginAt?: string;
+  lastSeenAt?: string;
   createdAt: string;
 }
 
@@ -135,6 +136,7 @@ export interface PublicUser {
   isSuperAdmin: boolean;
   permissions: PermissionEntry[];
   lastLoginAt?: string;
+  lastSeenAt?: string;
 }
 
 export interface Invitation {
@@ -513,6 +515,7 @@ export interface ConnectMessage {
   attachmentDataUrl?: string | null;
   reactions: Record<string, string[]>;
   isPinned: boolean;
+  readBy?: string[];
   createdAt: string;
 }
 
@@ -539,6 +542,9 @@ export interface Course {
   title: string;
   description: string;
   track: string;
+  departmentTrack?: string;
+  youtubeUrl?: string;
+  resourceLinks?: { label: string; url: string }[];
   difficulty: "foundational" | "intermediate" | "advanced";
   estimatedMinutes: number;
   lessons: { id: string; title: string; content: string; durationMinutes: number }[];

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -103,6 +103,11 @@ export function PortalShell({
     { role: "user" | "assistant"; content: string }[]
   >([]);
   const [copilotBusy, setCopilotBusy] = useState(false);
+  const copilotEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    copilotEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [copilotMsgs.length, copilotOpen]);
 
   useEffect(() => {
     if (!loadingAuth && !user) {
@@ -651,6 +656,7 @@ export function PortalShell({
                   {m.content}
                 </div>
               ))}
+              <div ref={copilotEndRef} />
             </div>
             <form
               onSubmit={sendQuickCopilot}
