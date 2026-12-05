@@ -1,0 +1,31 @@
+1
+00:00:00,400 --> 00:00:17,600
+Modern enterprises depend on increasingly complex digital infrastructure. Multiple vendors, interconnected networks, cloud environments and thousands of access points. But how can organisations understand whether their entire security environment is working together effectively?
+
+2
+00:00:18,400 --> 00:00:29,600
+Introducing NETRA-AI. An AI-driven multi-vendor network security compliance and intelligence platform designed to bring enterprise security visibility together.
+
+3
+00:00:30,400 --> 00:00:42,600
+NETRA-AI begins by discovering and mapping enterprise infrastructure, bringing visibility across different vendors, devices and network environments.
+
+4
+00:00:43,400 --> 00:00:58,600
+It analyses configurations across multiple vendors, identifies potential misconfigurations and evaluates security controls against recognised compliance frameworks and organisational policies.
+
+5
+00:00:59,400 --> 00:01:13,600
+NETRA-AI goes beyond isolated security checks. It analyses how network components interact to identify potentially exposed paths and understand how individual weaknesses can create wider enterprise risks.
+
+6
+00:01:14,400 --> 00:01:29,600
+With Insider Threat Intelligence, NETRA-AI analyses identity, access and behavioural signals to identify unusual activity and potential unauthorised data movement, helping security teams investigate risks earlier.
+
+7
+00:01:30,400 --> 00:01:45,600
+By correlating intelligence across the enterprise, NETRA-AI helps security teams understand interconnected risks, prioritise remediation and validate proposed improvements before deployment.
+
+8
+00:01:46,400 --> 00:01:59,600
+NETRA-AI brings infrastructure visibility, security compliance and intelligent risk analysis together. Because enterprise security deserves more than isolated protection. It deserves unified intelligence.

@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg-deep: #090909;
+  --bg-graphite: #171717;
+  --bg-elevated: #1D1D1F;
+  --titanium: #BFC2C7;
+  --muted-grey: #929292;
+  --crimson: #D7193F;
+  --border-titanium: rgba(191, 194, 199, 0.14);
+  --border-subtle: rgba(191, 194, 199, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-deep);
+  color: #ffffff;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Layered Graphite Surface System */
+.netra-surface {
+  background: linear-gradient(180deg, rgba(25, 25, 28, 0.92) 0%, rgba(16, 16, 18, 0.96) 100%);
+  border: 1px solid rgba(191, 194, 199, 0.12);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.netra-glass {
+  background: rgba(18, 18, 20, 0.72);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid rgba(191, 194, 199, 0.14);
+}
+
+.netra-titanium-border {
+  border: 1px solid rgba(191, 194, 199, 0.16);
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090909;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b2b30;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #42444c;
+}
+
+/* Preserved Topology Dot Grid */
+.bg-topology-dots {
+  background-color: #0c0c0f;
+  background-image: radial-gradient(#1f1f25 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Preserved React Flow Dark Overrides */
+.react-flow__attribution {
+  background: transparent !important;
+  color: #52525b !important;
+  font-size: 9px !important;
+}
+
+.react-flow__controls {
+  box-shadow: none !important;
+  border: 1px solid #26262c !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+}
+
+.react-flow__controls-button {
+  background: #141418 !important;
+  border-bottom: 1px solid #26262c !important;
+  color: #a1a1aa !important;
+  fill: #a1a1aa !important;
+  width: 24px !important;
+  height: 24px !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #1c1c22 !important;
+  color: #f4f4f5 !important;
+  fill: #f4f4f5 !important;
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-risk-dash {
+  animation: dashFlow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-risk-dash,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #090909 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
