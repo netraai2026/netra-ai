@@ -5,7 +5,7 @@ import { createInitialSeedDatabase } from "@/lib/server/seed";
 import { createSupabaseAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase/server";
 import { NetraDatabase } from "@/lib/types";
 
-const SUPABASE_STATE_KEY = "netra_os_state_v2";
+const SUPABASE_STATE_KEY = "netra_os_state_v3";
 
 function resolveDataDir(): string {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
