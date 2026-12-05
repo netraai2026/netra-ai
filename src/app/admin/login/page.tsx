@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/auth/bootstrap-admin")
+    fetch("/api/auth/bootstrap-admin", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setBootstrapStatus(d);
@@ -123,7 +123,7 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          {bootstrapStatus && !bootstrapStatus.hasSuperAdmin && !bootstrapStatus.bootstrapConsumed && (
+          {!bootstrapStatus?.hasSuperAdmin && !bootstrapStatus?.bootstrapConsumed && (
             <div className="flex rounded-xl bg-[#121214] p-1 border border-[#BFC2C7]/15 text-[12px]">
               <button
                 type="button"
@@ -153,7 +153,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          {mode === "bootstrap" && bootstrapStatus && !bootstrapStatus.bootstrapConsumed ? (
+          {mode === "bootstrap" && !bootstrapStatus?.bootstrapConsumed ? (
             <form onSubmit={handleBootstrap} className="space-y-3.5">
               <div className="rounded-xl bg-[#121215] border border-[#BFC2C7]/15 p-3 text-[11.5px] text-[#BFC2C7] space-y-1">
                 <div className="font-mono text-[10px] text-white uppercase">
@@ -164,7 +164,7 @@ export default function AdminLoginPage() {
                   <code className="text-white">NETRA_SUPER_ADMIN_BOOTSTRAP_SECRET</code>.
                   Once the first Super Admin is created, the secret becomes permanently invalid.
                 </p>
-                {!bootstrapStatus.bootstrapSecretConfigured && (
+                {bootstrapStatus && !bootstrapStatus.bootstrapSecretConfigured && (
                   <p className="text-[#FF8A9E] font-mono text-[10.5px] pt-1">
                     Status: NETRA_SUPER_ADMIN_BOOTSTRAP_SECRET is not set in .env.local.
                   </p>
