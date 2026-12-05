@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { getBootstrapStatus, getCurrentUser } from "@/lib/server/auth";
-import { readDb } from "@/lib/server/store";
+import { hydrateDb, readDb } from "@/lib/server/store";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
+  await hydrateDb();
   const { user, isAdminSession } = await getCurrentUser();
   const db = readDb();
   const bootstrap = getBootstrapStatus();

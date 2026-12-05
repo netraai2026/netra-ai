@@ -87,6 +87,17 @@ export default function ProjectsPage() {
     await reload();
   }
 
+  async function deleteProject(projectId: string, projectName: string) {
+    if (!window.confirm(`Delete project "${projectName}" and its tasks?`)) return;
+    const res = await fetch(`/api/projects?id=${encodeURIComponent(projectId)}`, { method: "DELETE" });
+    if (res.ok) {
+      notify("Project deleted.", "success");
+      await reload();
+    } else {
+      notify("Requires projects:delete permission.", "error");
+    }
+  }
+
   return (
     <PortalShell>
       {loading || !data ? (
@@ -200,9 +211,18 @@ export default function ProjectsPage() {
                         {p.name}
                       </h2>
                     </div>
-                    <div className="text-right font-mono text-[12px]">
-                      <div className="text-white font-semibold">${p.allocatedBudget.toLocaleString()}</div>
-                      <div className="text-[10px] text-[#929292]">BUDGET</div>
+                    <div className="text-right font-mono text-[12px] flex items-center gap-3">
+                      <div>
+                        <div className="text-white font-semibold">${p.allocatedBudget.toLocaleString()}</div>
+                        <div className="text-[10px] text-[#929292]">BUDGET</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteProject(p.id, p.name)}
+                        className="px-2 py-1 rounded-lg bg-[#260D14] border border-[#D7193F]/40 text-[#FF8A9E] text-[11px]"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
 

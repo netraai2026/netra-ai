@@ -50,6 +50,11 @@ const createEmployeeSchema = z.object({
 const lifecyclePatchSchema = z.object({
   employeeId: z.string().min(1),
   action: z.enum(["update", "suspend", "reactivate", "offboard", "transfer", "revoke_access"]),
+  fullName: z.string().min(2).optional(),
+  email: z.string().email().optional(),
+  workLocation: z.string().optional(),
+  employmentType: z.enum(["full_time", "part_time", "contractor", "intern"]).optional(),
+  bio: z.string().optional(),
   departmentId: z.string().nullable().optional(),
   designationId: z.string().nullable().optional(),
   reportingManagerId: z.string().nullable().optional(),
@@ -284,6 +289,11 @@ export async function PATCH(req: NextRequest) {
       emp.roleIds = [];
       emp.isAdminAccount = false;
     }
+    if (parsed.data.fullName !== undefined) emp.fullName = parsed.data.fullName.trim();
+    if (parsed.data.email !== undefined) emp.email = parsed.data.email.trim().toLowerCase();
+    if (parsed.data.workLocation !== undefined) emp.workLocation = parsed.data.workLocation.trim();
+    if (parsed.data.employmentType !== undefined) emp.employmentType = parsed.data.employmentType;
+    if (parsed.data.bio !== undefined) emp.bio = parsed.data.bio.trim();
     if (parsed.data.departmentId !== undefined) emp.departmentId = parsed.data.departmentId;
     if (parsed.data.designationId !== undefined) emp.designationId = parsed.data.designationId;
     if (parsed.data.reportingManagerId !== undefined) {
@@ -309,4 +319,74 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: res.status });
   }
   return NextResponse.json({ employee: res.employee });
+}
+
+export async function DELETE(req: NextRequest) {
+  const kind = req.nextUrl.searchParams.get("kind") || "employee";
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) {
+    return NextResponse.json({ error: "Missing id parameter." }, { status: 400 });
+  }
+
+  if (kind === "department") {
+    const auth = await requirePermission("departments", "delete");
+    if (!auth.ok) return auth.response;
+    const res = await mutateDb((db) => {
+      const exists = db.departments.some((d) => d.id === id);
+      if (!exists) return false;
+      db.departments = db.departments.filter((d) => d.id !== id);
+      db.employees.forEach((e) => {
+        if (e.departmentId === id) e.departmentId = null;
+      });
+      appendAuditLog(db, {
+        actorId: auth.user.id,
+        actorEmail: auth.user.email,
+        action: "DEPARTMENT_DELETED",
+        module: "departments",
+        resourceId: id,
+        severity: "warning",
+        metadata: {},
+      });
+      return true;
+    });
+    if (!res) return NextResponse.json({ error: "Department not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  }
+
+  const auth = await requirePermission("employees", "delete");
+  if (!auth.ok) return auth.response;
+
+  const res = await mutateDb((db) => {
+    const emp = db.employees.find((e) => e.id === id);
+    if (!emp) return { ok: false as const, status: 404, error: "Employee not found." };
+    if (emp.id === auth.user.id) {
+      return { ok: false as const, status: 409, error: "You cannot delete your own active account." };
+    }
+    const superRoleIds = new Set(db.roles.filter((r) => r.isSuperAdmin).map((r) => r.id));
+    const isTargetSuper = emp.roleIds.some((rid) => superRoleIds.has(rid));
+    const activeSuperCount = db.employees.filter(
+      (e) => e.accountStatus === "active" && e.roleIds.some((rid) => superRoleIds.has(rid))
+    ).length;
+    if (isTargetSuper && activeSuperCount <= 1) {
+      return { ok: false as const, status: 409, error: "Cannot delete the final Super Admin." };
+    }
+
+    db.employees = db.employees.filter((e) => e.id !== id);
+    db.channels.forEach((c) => {
+      c.memberIds = c.memberIds.filter((m) => m !== id);
+    });
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "EMPLOYEE_DELETED",
+      module: "employees",
+      resourceId: id,
+      severity: "critical",
+      metadata: { deletedEmail: emp.email },
+    });
+    return { ok: true as const };
+  });
+
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ ok: true });
 }

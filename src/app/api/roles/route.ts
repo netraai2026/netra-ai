@@ -168,3 +168,36 @@ export async function PATCH(req: NextRequest) {
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ employee: result.employee });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requirePermission("roles", "configure");
+  if (!auth.ok) return auth.response;
+
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) return NextResponse.json({ error: "Role id required." }, { status: 400 });
+
+  const result = await mutateDb((db) => {
+    const role = db.roles.find((r) => r.id === id);
+    if (!role) return { ok: false as const, status: 404, error: "Role not found." };
+    if (role.isSystem || role.isSuperAdmin) {
+      return { ok: false as const, status: 403, error: "Built-in system roles cannot be deleted." };
+    }
+    db.roles = db.roles.filter((r) => r.id !== id);
+    db.employees.forEach((e) => {
+      e.roleIds = e.roleIds.filter((rid) => rid !== id);
+    });
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "ROLE_DELETED",
+      module: "roles",
+      resourceId: id,
+      severity: "warning",
+      metadata: { slug: role.slug },
+    });
+    return { ok: true as const };
+  });
+
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  return NextResponse.json({ ok: true });
+}

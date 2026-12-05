@@ -5,7 +5,7 @@ import { appendAuditLog, requirePermission } from "@/lib/server/auth";
 import { mutateDb, readDb } from "@/lib/server/store";
 
 const updateConfigSchema = z.object({
-  action: z.enum(["save_draft", "publish", "rollback", "add_custom_field"]),
+  action: z.enum(["save_draft", "publish", "rollback", "add_custom_field", "clear_demo_data"]),
   summary: z.string().optional(),
   portalConfig: z.any().optional(),
   rollbackVersionId: z.string().optional(),
@@ -147,6 +147,47 @@ export async function PATCH(req: NextRequest) {
         metadata: { targetVersion: target.versionNumber },
       });
       return { ok: true as const, portalConfig: db.portalConfig, configVersions: db.configVersions };
+    }
+
+    if (parsed.data.action === "clear_demo_data") {
+      const demoEmployeeIds = new Set(["emp-alex", "emp-priya", "emp-marcus", "emp-elena"]);
+      db.employees = db.employees.filter((e) => !demoEmployeeIds.has(e.id));
+      db.projects = db.projects.filter((p) => !["proj-atlas", "proj-sentinel"].includes(p.id));
+      db.tasks = db.tasks.filter((t) => !["task-101", "task-102", "task-103"].includes(t.id));
+      db.submissions = db.submissions.filter((s) => s.id !== "subm-1");
+      db.dailyReports = db.dailyReports.filter((d) => d.id !== "dr-1");
+      db.funds = db.funds.filter((f) => f.id !== "fund-1");
+      db.budgets = db.budgets.filter((b) => !["bud-sec", "bud-res", "bud-eng"].includes(b.id));
+      db.expenses = db.expenses.filter((e) => !["exp-1", "exp-2"].includes(e.id));
+      db.reimbursements = db.reimbursements.filter((r) => r.id !== "reimb-1");
+      db.invoices = db.invoices.filter((i) => i.id !== "inv-1");
+      db.payments = db.payments.filter((p) => p.id !== "pay-1");
+      db.approvals = db.approvals.filter((a) => a.id !== "apr-1");
+      db.researchProjects = db.researchProjects.filter((rp) => rp.id !== "rproj-1");
+      db.employeeBadges = db.employeeBadges.filter((eb) => !demoEmployeeIds.has(eb.employeeId));
+      db.recognitions = db.recognitions.filter((r) => r.id !== "rec-1");
+      db.messages = db.messages.filter((m) => !["msg-1", "msg-2"].includes(m.id));
+      db.channels = db.channels
+        .filter((c) => !["chn-sec", "chn-res", "chn-atlas"].includes(c.id))
+        .map((c) => ({
+          ...c,
+          memberIds: db.employees.map((e) => e.id),
+        }));
+      db.meetings = db.meetings.filter((m) => m.id !== "mtg-1");
+      db.assets = db.assets.filter((a) => !["ast-1", "ast-2"].includes(a.id));
+      db.subscriptions = db.subscriptions.filter((s) => !["sub-1", "sub-2"].includes(s.id));
+      db.okrs = db.okrs.filter((o) => o.id !== "okr-1");
+      db.notifications = db.notifications.filter((n) => n.id !== "not-1");
+
+      appendAuditLog(db, {
+        actorId: auth.user.id,
+        actorEmail: auth.user.email,
+        action: "DEMO_DATA_CLEARED",
+        module: "studio",
+        severity: "critical",
+        metadata: { remainingEmployees: db.employees.length },
+      });
+      return { ok: true as const, cleared: true };
     }
 
     return { ok: false as const, error: "Unsupported studio action." };

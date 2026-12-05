@@ -2,7 +2,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { createInitialSeedDatabase } from "@/lib/server/seed";
+import { createSupabaseAdminClient, isSupabaseAdminConfigured } from "@/lib/supabase/server";
 import { NetraDatabase } from "@/lib/types";
+
+const SUPABASE_STATE_KEY = "netra_os_state_v1";
 
 function resolveDataDir(): string {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
@@ -13,6 +16,7 @@ function resolveDataDir(): string {
 
 const globalForNetra = globalThis as unknown as {
   __netraDbCache?: NetraDatabase;
+  __netraLastHydrateMs?: number;
 };
 
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -21,12 +25,16 @@ function ensureLoadedSync(): NetraDatabase {
   const dataDir = resolveDataDir();
   const dbPath = path.join(dataDir, "store.json");
 
+  if (globalForNetra.__netraDbCache) {
+    return globalForNetra.__netraDbCache;
+  }
+
   try {
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     if (!fs.existsSync(dbPath)) {
-      const initial = globalForNetra.__netraDbCache ?? createInitialSeedDatabase();
+      const initial = createInitialSeedDatabase();
       fs.writeFileSync(dbPath, JSON.stringify(initial, null, 2), "utf8");
       globalForNetra.__netraDbCache = initial;
       return initial;
@@ -36,10 +44,76 @@ function ensureLoadedSync(): NetraDatabase {
     globalForNetra.__netraDbCache = parsed;
     return parsed;
   } catch {
-    if (!globalForNetra.__netraDbCache) {
-      globalForNetra.__netraDbCache = createInitialSeedDatabase();
-    }
+    const initial = createInitialSeedDatabase();
+    globalForNetra.__netraDbCache = initial;
+    return initial;
+  }
+}
+
+export async function hydrateDb(force = false): Promise<NetraDatabase> {
+  const now = Date.now();
+  if (
+    !force &&
+    globalForNetra.__netraDbCache &&
+    globalForNetra.__netraLastHydrateMs &&
+    now - globalForNetra.__netraLastHydrateMs < 3000
+  ) {
     return globalForNetra.__netraDbCache;
+  }
+
+  if (isSupabaseAdminConfigured()) {
+    try {
+      const supabase = createSupabaseAdminClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from("portal_settings")
+          .select("value")
+          .eq("key", SUPABASE_STATE_KEY)
+          .maybeSingle();
+
+        if (!error && data?.value) {
+          const remoteDb = data.value as NetraDatabase;
+          globalForNetra.__netraDbCache = remoteDb;
+          globalForNetra.__netraLastHydrateMs = now;
+          return remoteDb;
+        }
+        if (!error && !data) {
+          // Initialize remote state once if table exists and row is missing
+          const local = ensureLoadedSync();
+          await supabase.from("portal_settings").upsert(
+            { key: SUPABASE_STATE_KEY, value: local },
+            { onConflict: "key" }
+          );
+          globalForNetra.__netraLastHydrateMs = now;
+          return local;
+        }
+      }
+    } catch {
+      // Fallback to local/tmp store if Supabase table not yet migrated
+    }
+  }
+
+  const local = ensureLoadedSync();
+  globalForNetra.__netraLastHydrateMs = now;
+  return local;
+}
+
+async function persistToSupabase(db: NetraDatabase): Promise<void> {
+  if (!isSupabaseAdminConfigured()) return;
+  try {
+    const supabase = createSupabaseAdminClient();
+    if (!supabase) return;
+    await supabase.from("portal_settings").upsert(
+      {
+        key: SUPABASE_STATE_KEY,
+        value: db,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" }
+    );
+    globalForNetra.__netraLastHydrateMs = Date.now();
+  } catch {
+    // Graceful fallback if table hasn't been migrated yet
   }
 }
 
@@ -51,7 +125,7 @@ export async function mutateDb<T>(
   mutator: (db: NetraDatabase) => T | Promise<T>
 ): Promise<T> {
   const run = writeQueue.then(async () => {
-    const db = ensureLoadedSync();
+    const db = await hydrateDb(true);
     const result = await mutator(db);
     globalForNetra.__netraDbCache = db;
     try {
@@ -66,6 +140,7 @@ export async function mutateDb<T>(
     } catch {
       // Keep in-memory cache if filesystem is strictly read-only
     }
+    await persistToSupabase(db);
     return result;
   });
   writeQueue = run.catch(() => undefined);
@@ -75,6 +150,7 @@ export async function mutateDb<T>(
 export function resetDbForTests(customDb?: NetraDatabase): NetraDatabase {
   const db = customDb ?? createInitialSeedDatabase();
   globalForNetra.__netraDbCache = db;
+  globalForNetra.__netraLastHydrateMs = Date.now();
   const dataDir = resolveDataDir();
   const dbPath = path.join(dataDir, "store.json");
   if (!fs.existsSync(dataDir)) {

@@ -117,6 +117,18 @@ export default function TasksPage() {
     }
   }
 
+  async function deleteTask(taskId: string) {
+    if (!window.confirm("Delete this task?")) return;
+    const res = await fetch(`/api/tasks?id=${encodeURIComponent(taskId)}`, { method: "DELETE" });
+    if (res.ok) {
+      setSelectedTask(null);
+      notify("Task deleted.", "success");
+      await reload();
+    } else {
+      notify("Requires tasks:delete permission.", "error");
+    }
+  }
+
   return (
     <PortalShell>
       {loading || !data ? (
@@ -338,17 +350,26 @@ export default function TasksPage() {
                     <div className="font-mono text-[11px] text-[#BFC2C7]">{selectedTask.taskKey}</div>
                     <h2 className="font-display text-xl font-bold text-white">{selectedTask.title}</h2>
                   </div>
-                  <select
-                    value={selectedTask.status}
-                    onChange={(e) => moveTask(selectedTask.id, e.target.value as TaskStatus)}
-                    className="bg-[#171717] border border-[#BFC2C7]/25 rounded-lg px-2.5 py-1.5 text-[12px] text-white"
-                  >
-                    {STATUSES.map((s) => (
-                      <option key={s.key} value={s.key}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedTask.status}
+                      onChange={(e) => moveTask(selectedTask.id, e.target.value as TaskStatus)}
+                      className="bg-[#171717] border border-[#BFC2C7]/25 rounded-lg px-2.5 py-1.5 text-[12px] text-white"
+                    >
+                      {STATUSES.map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => deleteTask(selectedTask.id)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#260D14] border border-[#D7193F]/45 text-[#FF8A9E] text-[12px]"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
                 <p className="text-[13px] text-[#929292]">{selectedTask.description || "No description."}</p>
 

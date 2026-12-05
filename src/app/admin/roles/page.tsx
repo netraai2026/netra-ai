@@ -1,18 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { KeyRound, Plus } from "lucide-react";
+import { KeyRound, Plus, Trash2, ShieldCheck } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard, StatusBadge } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
 import { useNetraApp } from "@/components/providers/app-providers";
+import { ALL_ACTIONS, ALL_MODULES } from "@/lib/server/seed";
+import { PermissionAction, PortalModule } from "@/lib/types";
 
 export default function AdminRolesPage() {
   const { data, loading, reload } = useWorkspace();
-  const { notify } = useNetraApp();
+  const { notify, refreshSession } = useNetraApp();
 
   const [roleName, setRoleName] = useState("");
   const [roleSlug, setRoleSlug] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState("role-employee");
 
   async function createRole(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +31,21 @@ export default function AdminRolesPage() {
     }
     setRoleName("");
     setRoleSlug("");
+    setSelectedRoleId(json.role.id);
     notify("Custom role created.", "success");
+    await reload();
+  }
+
+  async function deleteRole(roleId: string, name: string) {
+    if (!window.confirm(`Delete custom role "${name}"?`)) return;
+    const res = await fetch(`/api/roles?id=${encodeURIComponent(roleId)}`, { method: "DELETE" });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(json.error || "Cannot delete role.", "error");
+      return;
+    }
+    if (selectedRoleId === roleId) setSelectedRoleId("role-employee");
+    notify("Role deleted.", "success");
     await reload();
   }
 
@@ -48,7 +65,38 @@ export default function AdminRolesPage() {
     }
     notify("User access roles updated.", "success");
     await reload();
+    await refreshSession();
   }
+
+  async function togglePermission(mod: PortalModule, act: PermissionAction) {
+    if (!data) return;
+    const role = data.roles.find((r) => r.id === selectedRoleId);
+    if (!role) return;
+    const exists = role.permissions.some((p) => p.module === mod && p.action === act);
+    const nextPerms = exists
+      ? role.permissions.filter((p) => !(p.module === mod && p.action === act))
+      : [...role.permissions, { module: mod, action: act }];
+
+    const res = await fetch("/api/roles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "role_permissions",
+        roleId: role.id,
+        permissions: nextPerms,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(json.error || "Permission update blocked.", "error");
+      return;
+    }
+    notify(`Updated ${role.name} permissions.`, "success");
+    await reload();
+    await refreshSession();
+  }
+
+  const activeRole = data?.roles.find((r) => r.id === selectedRoleId);
 
   return (
     <PortalShell requireAdmin>
@@ -61,13 +109,13 @@ export default function AdminRolesPage() {
               RBAC GOVERNANCE
             </div>
             <h1 className="font-display text-2xl font-bold text-white mt-0.5">
-              Technical Roles & User Access Assignments
+              Roles, Permissions & Member Access
             </h1>
           </div>
 
           <SpotlightCard className="p-5 space-y-3">
             <h2 className="font-display font-semibold text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#D7193F]" /> Create Custom Role
+              <KeyRound className="w-4 h-4 text-[#D7193F]" /> Create or Remove Custom Roles
             </h2>
             <form onSubmit={createRole} className="flex flex-wrap gap-2">
               <input required value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder="Role Display Name" className="flex-1 min-w-[180px] bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
@@ -76,6 +124,19 @@ export default function AdminRolesPage() {
                 <Plus className="w-3.5 h-3.5" /> Create Role
               </button>
             </form>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {data.roles.map((r) => (
+                <div key={r.id} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#121215] border border-[#BFC2C7]/15 text-[12px]">
+                  <span className="text-white font-medium">{r.name}</span>
+                  <span className="font-mono text-[10px] text-[#929292]">{r.slug}</span>
+                  {!r.isSystem && !r.isSuperAdmin && (
+                    <button type="button" onClick={() => deleteRole(r.id, r.name)} className="text-[#FF8A9E] hover:text-[#D7193F]">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </SpotlightCard>
 
           <SpotlightCard className="p-5 space-y-3">
@@ -113,6 +174,66 @@ export default function AdminRolesPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </SpotlightCard>
+
+          {/* Inline Role Permission Matrix */}
+          <SpotlightCard className="p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display font-semibold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#D7193F]" /> Edit Role Permissions Matrix
+                </h2>
+                <p className="text-[12px] text-[#929292]">
+                  Select a role and check/uncheck what modules and actions it can perform.
+                </p>
+              </div>
+              <select
+                value={selectedRoleId}
+                onChange={(e) => setSelectedRoleId(e.target.value)}
+                className="bg-[#121215] border border-[#BFC2C7]/25 rounded-xl px-3 py-2 text-[13px] text-white"
+              >
+                {data.roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.slug})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="overflow-x-auto max-h-96">
+              <table className="w-full text-left text-[11.5px]">
+                <thead className="bg-[#111114] text-[#929292] font-mono uppercase sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2">Module</th>
+                    {ALL_ACTIONS.map((a) => (
+                      <th key={a} className="px-2 py-2 text-center">{a}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#BFC2C7]/10">
+                  {ALL_MODULES.map((m) => (
+                    <tr key={m} className="hover:bg-[#171717]">
+                      <td className="px-3 py-2 font-mono text-white">{m}</td>
+                      {ALL_ACTIONS.map((a) => {
+                        const checked = Boolean(
+                          activeRole?.permissions.some((p) => p.module === m && p.action === a)
+                        );
+                        return (
+                          <td key={a} className="px-2 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={activeRole?.isSuperAdmin}
+                              onChange={() => togglePermission(m, a)}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </SpotlightCard>
         </PageTransition>

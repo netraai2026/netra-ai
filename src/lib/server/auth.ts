@@ -18,7 +18,7 @@ import {
   verifySessionToken,
   verifyTotpCode,
 } from "@/lib/server/crypto";
-import { mutateDb, readDb } from "@/lib/server/store";
+import { hydrateDb, mutateDb, readDb } from "@/lib/server/store";
 
 export const SESSION_COOKIE_NAME = "netra_session";
 
@@ -82,7 +82,7 @@ export async function getCurrentUser(): Promise<{
   const payload = verifySessionToken(raw);
   if (!payload) return { user: null, isAdminSession: false };
 
-  const db = readDb();
+  const db = await hydrateDb();
   const emp = db.employees.find((e) => e.id === payload.userId);
   if (!emp || emp.accountStatus !== "active") {
     return { user: null, isAdminSession: false };
@@ -169,7 +169,7 @@ export async function authenticateUser(params: {
   | { ok: true; user: PublicUser; token: string }
   | { ok: false; code: "INVALID_CREDENTIALS" | "SUSPENDED" | "MFA_REQUIRED" | "ADMIN_REQUIRED"; message: string }
 > {
-  const db = readDb();
+  const db = await hydrateDb();
   const emp = db.employees.find(
     (e) => e.email.toLowerCase() === params.email.trim().toLowerCase()
   );

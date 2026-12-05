@@ -125,3 +125,31 @@ export async function PATCH(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
   return NextResponse.json({ project });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requirePermission("projects", "delete");
+  if (!auth.ok) return auth.response;
+
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) return NextResponse.json({ error: "Project id required." }, { status: 400 });
+
+  const removed = await mutateDb((db) => {
+    const exists = db.projects.some((p) => p.id === id);
+    if (!exists) return false;
+    db.projects = db.projects.filter((p) => p.id !== id);
+    db.tasks = db.tasks.filter((t) => t.projectId !== id);
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "PROJECT_DELETED",
+      module: "projects",
+      resourceId: id,
+      severity: "warning",
+      metadata: {},
+    });
+    return true;
+  });
+
+  if (!removed) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

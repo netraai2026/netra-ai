@@ -158,3 +158,30 @@ export async function PATCH(req: NextRequest) {
   if (!task) return NextResponse.json({ error: "Task not found." }, { status: 404 });
   return NextResponse.json({ task });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requirePermission("tasks", "delete");
+  if (!auth.ok) return auth.response;
+
+  const id = req.nextUrl.searchParams.get("id") || "";
+  if (!id) return NextResponse.json({ error: "Task id required." }, { status: 400 });
+
+  const removed = await mutateDb((db) => {
+    const exists = db.tasks.some((t) => t.id === id);
+    if (!exists) return false;
+    db.tasks = db.tasks.filter((t) => t.id !== id);
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "TASK_DELETED",
+      module: "tasks",
+      resourceId: id,
+      severity: "info",
+      metadata: {},
+    });
+    return true;
+  });
+
+  if (!removed) return NextResponse.json({ error: "Task not found." }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

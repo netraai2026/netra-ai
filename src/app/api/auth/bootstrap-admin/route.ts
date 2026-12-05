@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { hydrateDb } from "@/lib/server/store";
+
 export const dynamic = "force-dynamic";
 import {
   attachSessionCookie,
@@ -16,6 +18,7 @@ const bootstrapSchema = z.object({
 });
 
 export async function GET() {
+  await hydrateDb();
   return NextResponse.json(getBootstrapStatus());
 }
 
