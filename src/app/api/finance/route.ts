@@ -487,3 +487,36 @@ export async function PATCH(req: NextRequest) {
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true, data: res.data });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requirePermission("finance", "manage");
+  if (!auth.ok) return auth.response;
+
+  const queryId = req.nextUrl.searchParams.get("id");
+  const body = queryId ? {} : ((await req.json().catch(() => ({}))) as { id?: string });
+  const id = (queryId || body.id || "").trim();
+  if (!id) {
+    return NextResponse.json({ error: "Fund id is required." }, { status: 400 });
+  }
+
+  const res = await mutateDb((db) => {
+    const idx = db.funds.findIndex((f) => f.id === id);
+    if (idx === -1) {
+      return { ok: false as const, status: 404, error: "Fund record not found." };
+    }
+    const [removed] = db.funds.splice(idx, 1);
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "FUND_DELETED",
+      module: "finance",
+      resourceId: removed.id,
+      severity: "warning",
+      metadata: { title: removed.title, amount: removed.amount },
+    });
+    return { ok: true as const, removed };
+  });
+
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ ok: true, id: res.removed.id });
+}

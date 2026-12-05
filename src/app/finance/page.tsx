@@ -11,6 +11,7 @@ import {
   Plane,
   Printer,
   Receipt,
+  Trash2,
   Wallet,
 } from "lucide-react";
 import {
@@ -243,6 +244,20 @@ export default function FinanceCentrePage() {
     await reload();
   }
 
+  async function deleteFund(id: string, title: string) {
+    if (!window.confirm(`Delete incoming fund "${title}"?`)) return;
+    const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(json.error || "Unable to delete fund.", "error");
+      return;
+    }
+    notify("Incoming fund deleted.", "success");
+    await reload();
+  }
+
   async function decideExpense(id: string, approve: boolean) {
     const res = await fetch("/api/finance", {
       method: "PATCH",
@@ -443,9 +458,21 @@ export default function FinanceCentrePage() {
                 </h2>
                 {data.finance.funds.map((f) => (
                   <div key={f.id} className="rounded-xl bg-[#121215] border border-[#BFC2C7]/12 p-3">
-                    <div className="flex justify-between text-[12px]">
+                    <div className="flex justify-between items-center gap-2 text-[12px]">
                       <span className="font-medium text-white">{f.title}</span>
-                      <span className="font-mono text-emerald-400">+{formatINR(f.amount)}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-emerald-400">+{formatINR(f.amount)}</span>
+                        {data.finance.canApproveFinance && (
+                          <button
+                            type="button"
+                            onClick={() => deleteFund(f.id, f.title)}
+                            title="Delete fund"
+                            className="p-1 rounded-md text-[#929292] hover:text-[#FF8A9E] hover:bg-[#260D14] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="text-[11px] font-mono text-[#929292] mt-1">
                       {f.sourceName} · {f.referenceNumber}
