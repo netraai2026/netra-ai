@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { formatINR } from "@/lib/format";
 import {
   Bar,
   BarChart,
@@ -230,10 +231,10 @@ export default function CommandCentrePage() {
                   <DollarSign className="w-3.5 h-3.5 text-[#BFC2C7]" />
                 </div>
                 <div className="font-display text-2xl font-bold text-white mt-1.5">
-                  $<AnimatedCounter value={stats.approvedBudgets} />
+                  ₹<AnimatedCounter value={stats.approvedBudgets} />
                 </div>
                 <div className="text-[11.5px] text-[#BFC2C7] mt-1">
-                  Actual Paid: ${stats.actualExpenditure.toLocaleString()} ·{" "}
+                  Actual Paid: {formatINR(stats.actualExpenditure)} ·{" "}
                   {stats.pendingReimbursements} claims
                 </div>
               </SpotlightCard>

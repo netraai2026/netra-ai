@@ -6,6 +6,7 @@ import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard, StatusBadge } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
 import { useNetraApp } from "@/components/providers/app-providers";
+import { formatINR } from "@/lib/format";
 
 export default function AssetsAndSubscriptionsPage() {
   const { data, loading, reload } = useWorkspace();
@@ -74,7 +75,7 @@ export default function AssetsAndSubscriptionsPage() {
                     <div className="text-[11px] text-[#929292]">Warranty until {a.warrantyExpires}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-white">${a.cost.toLocaleString()}</div>
+                    <div className="font-mono text-white">{formatINR(a.cost)}</div>
                     <StatusBadge label={a.status} tone="success" />
                   </div>
                 </div>
@@ -90,7 +91,7 @@ export default function AssetsAndSubscriptionsPage() {
                     <div className="text-[11.5px] text-[#929292]">{s.subscriptionType} · Renews {s.renewalDate}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-white">${s.monthlyCost}/mo</div>
+                    <div className="font-mono text-white">{formatINR(s.monthlyCost)}/mo</div>
                     <StatusBadge label={s.status} tone="titanium" />
                   </div>
                 </div>

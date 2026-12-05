@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { appendAuditLog, requirePermission, requireUser, userHasPermission } from "@/lib/server/auth";
+import { commitFileToConnectedGitHub } from "@/lib/server/github-sync";
 import { mutateDb, readDb } from "@/lib/server/store";
 
 export async function GET() {
@@ -40,8 +41,10 @@ export async function POST(req: NextRequest) {
   if (domain === "connect_message") {
     const channelId = String(body.channelId || "");
     const messageBody = String(body.body || "").trim();
-    if (!channelId || !messageBody) {
-      return NextResponse.json({ error: "Channel and message body required." }, { status: 400 });
+    const attachmentName = body.attachmentName ? String(body.attachmentName).trim() : null;
+    const attachmentDataUrl = body.attachmentDataUrl ? String(body.attachmentDataUrl) : null;
+    if (!channelId || (!messageBody && !attachmentName)) {
+      return NextResponse.json({ error: "Channel and message body or attachment required." }, { status: 400 });
     }
     const result = await mutateDb((db) => {
       const ch = db.channels.find((c) => c.id === channelId);
@@ -54,7 +57,9 @@ export async function POST(req: NextRequest) {
         channelId,
         senderId: auth.user.id,
         parentMessageId: body.parentMessageId ? String(body.parentMessageId) : null,
-        body: messageBody,
+        body: messageBody || (attachmentName ? `Shared file: ${attachmentName}` : ""),
+        attachmentName,
+        attachmentDataUrl,
         reactions: {},
         isPinned: false,
         createdAt: new Date().toISOString(),
@@ -64,6 +69,52 @@ export async function POST(req: NextRequest) {
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ message: result.message }, { status: 201 });
+  }
+
+  if (domain === "connect_pin") {
+    const messageId = String(body.messageId || "");
+    const msg = await mutateDb((db) => {
+      const m = db.messages.find((x) => x.id === messageId);
+      if (!m) return null;
+      const ch = db.channels.find((c) => c.id === m.channelId);
+      if (!ch || (ch.channelType !== "company" && !ch.memberIds.includes(auth.user.id))) {
+        return null;
+      }
+      m.isPinned = !m.isPinned;
+      return m;
+    });
+    if (!msg) return NextResponse.json({ error: "Message not accessible." }, { status: 404 });
+    return NextResponse.json({ message: msg });
+  }
+
+  if (domain === "connect_dm") {
+    const targetUserId = String(body.targetUserId || "");
+    if (!targetUserId || targetUserId === auth.user.id) {
+      return NextResponse.json({ error: "Select another teammate to message." }, { status: 400 });
+    }
+    const result = await mutateDb((db) => {
+      const targetUser = db.employees.find((u) => u.id === targetUserId);
+      if (!targetUser) return { ok: false as const, status: 404, error: "User not found." };
+      const existing = db.channels.find(
+        (c) =>
+          c.channelType === "dm" &&
+          c.memberIds.length === 2 &&
+          c.memberIds.includes(auth.user.id) &&
+          c.memberIds.includes(targetUserId)
+      );
+      if (existing) return { ok: true as const, channel: existing };
+      const ch = {
+        id: `dm-${crypto.randomUUID().slice(0, 8)}`,
+        channelType: "dm" as const,
+        name: `${auth.user.fullName} ↔ ${targetUser.fullName}`,
+        memberIds: [auth.user.id, targetUserId],
+        createdAt: new Date().toISOString(),
+      };
+      db.channels.push(ch);
+      return { ok: true as const, channel: ch };
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ channel: result.channel }, { status: 201 });
   }
 
   if (domain === "connect_reaction") {
@@ -186,8 +237,19 @@ export async function POST(req: NextRequest) {
     const projectId = String(body.projectId || "");
     const title = String(body.title || "").trim();
     const summary = String(body.summary || "").trim();
+    const uploadedFile = body.uploadedFile as { fileName?: string; base64Content?: string } | undefined;
     if (!projectId || !title || !summary) {
       return NextResponse.json({ error: "Project, title, and summary required." }, { status: 400 });
+    }
+    let githubSync: Awaited<ReturnType<typeof commitFileToConnectedGitHub>> | null = null;
+    if (uploadedFile?.fileName && uploadedFile?.base64Content) {
+      githubSync = await commitFileToConnectedGitHub({
+        fileName: uploadedFile.fileName,
+        base64Content: uploadedFile.base64Content,
+        folder: "research",
+        commitMessage: `research(${projectId}): ${title} (${uploadedFile.fileName})`,
+        authorName: auth.user.fullName,
+      });
     }
     const proj = await mutateDb((db) => {
       const rp = db.researchProjects.find((x) => x.id === projectId);
@@ -199,12 +261,15 @@ export async function POST(req: NextRequest) {
         impact: String(body.impact || "Defensive hardening"),
         authorId: auth.user.id,
         createdAt: new Date().toISOString(),
+        fileName: uploadedFile?.fileName,
+        fileUrl: githubSync?.fileUrl,
+        commitSha: githubSync?.commitSha,
       });
       rp.progressPct = Math.min(100, rp.progressPct + 10);
       return rp;
     });
     if (!proj) return NextResponse.json({ error: "Research project not found." }, { status: 404 });
-    return NextResponse.json({ researchProject: proj });
+    return NextResponse.json({ researchProject: proj, githubSync });
   }
 
   // 4. Academy & Knowledge

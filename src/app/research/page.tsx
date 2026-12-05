@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FlaskConical, Plus, ShieldCheck } from "lucide-react";
+import { ExternalLink, FlaskConical, Plus, ShieldCheck, Upload } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard, StatusBadge } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -16,6 +16,27 @@ export default function ResearchWorkspacePage() {
   const [researchType, setResearchType] = useState<"cybersecurity" | "ai_ml" | "market" | "competitor" | "technical">("cybersecurity");
   const [findingTitle, setFindingTitle] = useState<Record<string, string>>({});
   const [findingSummary, setFindingSummary] = useState<Record<string, string>>({});
+  const [findingFiles, setFindingFiles] = useState<Record<string, { fileName: string; base64Content: string } | undefined>>({});
+  const [savingFindingId, setSavingFindingId] = useState<string | null>(null);
+
+  function handleResearchFile(projectId: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      notify("File size must be under 4 MB for direct GitHub sync.", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      setFindingFiles((prev) => ({
+        ...prev,
+        [projectId]: { fileName: file.name, base64Content: base64 },
+      }));
+    };
+    reader.readAsDataURL(file);
+  }
 
   async function createResearch(e: React.FormEvent) {
     e.preventDefault();
@@ -36,16 +57,35 @@ export default function ResearchWorkspacePage() {
     const t = findingTitle[projectId]?.trim();
     const s = findingSummary[projectId]?.trim();
     if (!t || !s) return;
-    const res = await fetch("/api/collaboration", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domain: "research_finding", projectId, title: t, summary: s }),
-    });
-    if (res.ok) {
-      setFindingTitle((p) => ({ ...p, [projectId]: "" }));
-      setFindingSummary((p) => ({ ...p, [projectId]: "" }));
-      notify("Research finding recorded.", "success");
-      await reload();
+    setSavingFindingId(projectId);
+    try {
+      const res = await fetch("/api/collaboration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: "research_finding",
+          projectId,
+          title: t,
+          summary: s,
+          uploadedFile: findingFiles[projectId],
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setFindingTitle((p) => ({ ...p, [projectId]: "" }));
+        setFindingSummary((p) => ({ ...p, [projectId]: "" }));
+        setFindingFiles((p) => ({ ...p, [projectId]: undefined }));
+        if (json.githubSync?.committed) {
+          notify(`Finding saved & file committed to GitHub (${json.githubSync.repoFullName}).`, "success");
+        } else if (json.githubSync?.note) {
+          notify(`Finding saved. ${json.githubSync.note}`, "success");
+        } else {
+          notify("Research finding recorded.", "success");
+        }
+        await reload();
+      }
+    } finally {
+      setSavingFindingId(null);
     }
   }
 
@@ -108,18 +148,35 @@ export default function ResearchWorkspacePage() {
                   <div className="space-y-2">
                     <div className="text-[11px] font-mono uppercase text-[#929292]">Findings ({rp.findings.length})</div>
                     {rp.findings.map((f) => (
-                      <div key={f.id} className="rounded-xl bg-[#121215] border border-[#BFC2C7]/10 p-3">
+                      <div key={f.id} className="rounded-xl bg-[#121215] border border-[#BFC2C7]/10 p-3 space-y-1">
                         <div className="text-[13px] font-medium text-white">{f.title}</div>
                         <p className="text-[12px] text-[#929292] mt-0.5">{f.summary}</p>
+                        {f.fileName && (
+                          <div className="text-[11px] font-mono text-[#BFC2C7] flex items-center gap-2 pt-1">
+                            <span>File: {f.fileName}</span>
+                            {f.fileUrl && (
+                              <a href={f.fileUrl} target="_blank" rel="noreferrer" className="text-emerald-400 inline-flex items-center gap-1 hover:underline">
+                                View in GitHub <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
                   <div className="space-y-2">
-                    <div className="text-[11px] font-mono uppercase text-[#929292]">Log New Finding</div>
+                    <div className="text-[11px] font-mono uppercase text-[#929292]">Log New Finding & Upload Report</div>
                     <input value={findingTitle[rp.id] || ""} onChange={(e) => setFindingTitle((p) => ({ ...p, [rp.id]: e.target.value }))} placeholder="Finding title" className="w-full bg-[#121215] border border-[#BFC2C7]/15 rounded-lg px-3 py-1.5 text-[12px] text-white" />
                     <textarea rows={2} value={findingSummary[rp.id] || ""} onChange={(e) => setFindingSummary((p) => ({ ...p, [rp.id]: e.target.value }))} placeholder="Evidence & impact summary..." className="w-full bg-[#121215] border border-[#BFC2C7]/15 rounded-lg p-2.5 text-[12px] text-white" />
-                    <button type="button" onClick={() => addFinding(rp.id)} className="px-3 py-1.5 rounded-lg bg-white text-[#090909] font-semibold text-[12px]">
-                      Save Finding
+                    <label className="flex items-center gap-2 bg-[#121215] border border-dashed border-[#BFC2C7]/25 hover:border-white/50 rounded-lg px-3 py-1.5 text-[11.5px] text-[#BFC2C7] cursor-pointer">
+                      <Upload className="w-3.5 h-3.5 text-[#D7193F] shrink-0" />
+                      <span className="truncate">
+                        {findingFiles[rp.id]?.fileName ? `Attached: ${findingFiles[rp.id]?.fileName}` : "Attach Research File / PDF (auto-commits to GitHub)"}
+                      </span>
+                      <input type="file" onChange={(e) => handleResearchFile(rp.id, e)} className="hidden" />
+                    </label>
+                    <button type="button" disabled={savingFindingId === rp.id} onClick={() => addFinding(rp.id)} className="px-3 py-1.5 rounded-lg bg-white text-[#090909] font-semibold text-[12px] disabled:opacity-60">
+                      {savingFindingId === rp.id ? "Uploading & Saving..." : "Save Finding"}
                     </button>
                   </div>
                 </div>

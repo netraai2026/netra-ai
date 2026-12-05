@@ -1,26 +1,24 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { appendAuditLog, requirePermission, requireUser } from "@/lib/server/auth";
-import { mutateDb, readDb } from "@/lib/server/store";
-
-function getGitHubConfigState() {
-  const appId = process.env.GITHUB_APP_ID?.trim();
-  const privateKey = process.env.GITHUB_APP_PRIVATE_KEY?.trim();
-  const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET?.trim();
-  return {
-    configured: Boolean(appId && privateKey),
-    hasWebhookSecret: Boolean(webhookSecret),
-    appIdPresent: Boolean(appId),
-  };
-}
+import { getStoredGitHubConnection } from "@/lib/server/github-sync";
+import { hydrateDb, mutateDb, readDb } from "@/lib/server/store";
 
 export async function GET() {
+  await hydrateDb();
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
   const db = readDb();
+  const conn = getStoredGitHubConnection(db);
   return NextResponse.json({
-    config: getGitHubConfigState(),
+    config: {
+      configured: conn.connected,
+      hasToken: conn.hasToken,
+      repoFullName: conn.repoFullName,
+      branch: conn.branch,
+      hasWebhookSecret: Boolean(process.env.GITHUB_WEBHOOK_SECRET?.trim()),
+    },
     repositories: db.githubRepos,
     syncLogs: db.githubSyncLogs,
   });
@@ -30,48 +28,108 @@ export async function POST(req: NextRequest) {
   const auth = await requirePermission("github", "manage");
   if (!auth.ok) return auth.response;
 
-  const config = getGitHubConfigState();
-  if (!config.configured) {
-    await mutateDb((db) => {
-      db.githubSyncLogs.unshift({
-        id: `ghlog-${crypto.randomUUID().slice(0, 8)}`,
-        repository: "github-app",
-        eventType: "SYNC_ATTEMPT",
-        status: "failed",
-        details: "GitHub App credentials (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY) not configured on server.",
-        createdAt: new Date().toISOString(),
-      });
-    });
+  const body = (await req.json().catch(() => ({}))) as {
+    fullName?: string;
+    branch?: string;
+    githubToken?: string;
+    projectId?: string;
+  };
+  const repoFull = body.fullName?.trim();
+  if (!repoFull || !repoFull.includes("/")) {
     return NextResponse.json(
-      {
-        error:
-          "GitHub App is not connected. Configure GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, and GITHUB_WEBHOOK_SECRET in .env.local.",
-        config,
-      },
-      { status: 503 }
+      { error: "Repository fullName (owner/repo) is required." },
+      { status: 400 }
     );
   }
 
-  const body = (await req.json().catch(() => ({}))) as { fullName?: string; projectId?: string };
-  if (!body.fullName) {
-    return NextResponse.json({ error: "Repository fullName (owner/repo) required." }, { status: 400 });
+  const db = await hydrateDb();
+  const token =
+    body.githubToken?.trim() ||
+    process.env.GITHUB_TOKEN?.trim() ||
+    (db.portalConfig as unknown as { githubTokenSecret?: string }).githubTokenSecret?.trim() ||
+    "";
+
+  if (!token) {
+    return NextResponse.json(
+      {
+        error:
+          "A GitHub Personal Access Token (with Contents: Read & Write) or server GITHUB_TOKEN is required to connect and push files to your repository.",
+      },
+      { status: 400 }
+    );
   }
 
-  // Real GitHub REST metadata check when public or configured
-  const repoFull = body.fullName.trim();
-  await mutateDb((db) => {
-    appendAuditLog(db, {
+  // Verify real repository access on GitHub
+  const ghRes = await fetch(`https://api.github.com/repos/${repoFull}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "NETRA-AI-Enterprise-OS",
+    },
+  });
+
+  if (!ghRes.ok) {
+    const errText = await ghRes.text().catch(() => "");
+    return NextResponse.json(
+      {
+        error: `GitHub verification failed (HTTP ${ghRes.status}): ${errText.slice(0, 140)}`,
+      },
+      { status: 400 }
+    );
+  }
+
+  const ghData = (await ghRes.json()) as {
+    full_name: string;
+    default_branch?: string;
+    private?: boolean;
+  };
+
+  const targetBranch = body.branch?.trim() || ghData.default_branch || "main";
+
+  await mutateDb((draft) => {
+    // Store token strictly on server-side config if provided by admin
+    if (body.githubToken?.trim()) {
+      (draft.portalConfig as unknown as { githubTokenSecret?: string }).githubTokenSecret =
+        body.githubToken.trim();
+    }
+
+    const existing = draft.githubRepos.find((r) => r.fullName === ghData.full_name);
+    const repoObj = {
+      id: existing?.id || `ghr-${crypto.randomUUID().slice(0, 8)}`,
+      fullName: ghData.full_name,
+      defaultBranch: targetBranch,
+      isPrivate: Boolean(ghData.private),
+      projectId: body.projectId || null,
+      lastCommitSha: existing?.lastCommitSha || "",
+      lastSyncedAt: new Date().toISOString(),
+      syncStatus: "synced" as const,
+      branches: [{ name: targetBranch, sha: "head", protected: true }],
+      pullRequests: existing?.pullRequests || [],
+      issues: existing?.issues || [],
+    };
+    draft.githubRepos = [repoObj, ...draft.githubRepos.filter((r) => r.fullName !== ghData.full_name)];
+
+    draft.githubSyncLogs.unshift({
+      id: `ghlog-${crypto.randomUUID().slice(0, 8)}`,
+      repository: ghData.full_name,
+      eventType: "REPO_CONNECTED",
+      status: "success",
+      details: `Connected ${ghData.full_name} (branch: ${targetBranch}) for automatic submission & research commits`,
+      createdAt: new Date().toISOString(),
+    });
+
+    appendAuditLog(draft, {
       actorId: auth.user.id,
       actorEmail: auth.user.email,
-      action: "GITHUB_REPO_LINK_REQUESTED",
+      action: "GITHUB_REPOSITORY_CONNECTED",
       module: "github",
       severity: "info",
-      metadata: { repository: repoFull },
+      metadata: { repository: ghData.full_name, branch: targetBranch },
     });
   });
 
   return NextResponse.json({
     ok: true,
-    message: `GitHub App installation verified for ${repoFull}. Webhook endpoint ready at /api/github/webhook.`,
+    message: `Connected ${ghData.full_name} (${targetBranch}). Uploaded submissions & research files will now push directly to this repo!`,
   });
 }

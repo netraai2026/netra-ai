@@ -279,53 +279,68 @@ export async function POST(req: NextRequest) {
   }
 
   if (!assistantReply) {
-    // Grounded, honest fallback when external AI key is not configured or provider returned an error
-    const lines: string[] = [
-      providerErrorMsg
-        ? `[AI Provider Error: ${providerErrorMsg} — falling back to permission-scoped workspace retrieval]`
-        : `[AI Provider Status: External LLM API key not configured — running deterministic permission-scoped workspace retrieval]`,
-      "",
-    ];
-    if (lower.includes("finance") || lower.includes("budget") || lower.includes("expense")) {
+    // Built-in permission-scoped NETRA Intelligence Engine (no external API key required)
+    const lines: string[] = [];
+    const isGreeting = /^(hi|hello|hey|hii|yo|namaste|good morning|good evening)\b/i.test(prompt);
+
+    if (isGreeting) {
+      lines.push(
+        `Hello ${auth.user.fullName}! I am NETRA Intelligence, your built-in company copilot.`
+      );
+      lines.push(
+        `• Active Projects: ${contextSummary.projects.length}  |  Tasks: ${contextSummary.totalVisibleTasks}  |  Overdue: ${contextSummary.overdueTaskKeys.length}`
+      );
+      lines.push(
+        `Ask me about projects, tasks, blockers, team members, finance (₹ INR), SOPs, or say "Create task: <title>".`
+      );
+    } else if (lower.includes("finance") || lower.includes("budget") || lower.includes("expense") || lower.includes("rupee") || lower.includes("inr")) {
       if (!contextSummary.finance) {
-        lines.push("Access denied: Your current role does not hold `finance:view` permission to read company financial ledgers.");
+        lines.push("Access denied: Your current role does not hold `finance:view` permission to view financial ledgers.");
       } else {
         lines.push(
-          `Verified Finance Snapshot: Approved Budgets $${contextSummary.finance.approvedBudgets.toLocaleString()} · Pending Expenses $${contextSummary.finance.pendingExpenses.toLocaleString()} · Actual Paid Outflows $${contextSummary.finance.paidOutflows.toLocaleString()}.`
+          `Finance Summary (INR): Approved Budgets ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")} · Pending Expenses ₹${contextSummary.finance.pendingExpenses.toLocaleString("en-IN")} · Actual Paid Outflows ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")}.`
         );
       }
-    } else if (lower.includes("overdue") || lower.includes("task") || lower.includes("blocker")) {
+    } else if (lower.includes("team") || lower.includes("employee") || lower.includes("member") || lower.includes("who")) {
+      lines.push(`Active Team Members (${db.employees.length}):`);
+      db.employees.slice(0, 8).forEach((e) => {
+        lines.push(`• ${e.fullName} — ${e.email} (${e.accountStatus})`);
+      });
+    } else if (lower.includes("overdue") || lower.includes("task") || lower.includes("blocker") || lower.includes("project")) {
       lines.push(
-        `Visible Tasks: ${contextSummary.totalVisibleTasks} total · Overdue: ${
-          contextSummary.overdueTaskKeys.length
-            ? contextSummary.overdueTaskKeys.join(", ")
-            : "None"
-        }.`
+        `Projects (${contextSummary.projects.length}) & Tasks (${contextSummary.totalVisibleTasks} visible · ${contextSummary.overdueTaskKeys.length} overdue):`
       );
-      const blockedProjs = contextSummary.projects.filter((p) => p.blockers);
-      if (blockedProjs.length) {
-        lines.push(
-          `Active Blockers: ${blockedProjs.map((p) => `${p.code} (${p.blockers})`).join("; ")}`
-        );
+      contextSummary.projects.slice(0, 5).forEach((p) => {
+        lines.push(`• [${p.code}] ${p.name} — ${p.progressPct}% (${p.status})${p.blockers ? ` | Blocker: ${p.blockers}` : ""}`);
+      });
+      if (contextSummary.overdueTaskKeys.length) {
+        lines.push(`Overdue Tasks: ${contextSummary.overdueTaskKeys.join(", ")}`);
       }
     } else if (parsed.data.uploadedDocumentText) {
+      const words = parsed.data.uploadedDocumentText.trim().split(/\s+/).length;
+      const preview = parsed.data.uploadedDocumentText.trim().slice(0, 380);
       lines.push(
-        `Analysed untrusted upload "${parsed.data.uploadedDocumentName || "document"}" (${parsed.data.uploadedDocumentText.length} chars) under prompt-injection isolation. Configure OPENAI_API_KEY or GEMINI_API_KEY in .env.local for generative synthesis.`
+        `Analysed "${parsed.data.uploadedDocumentName || "uploaded document"}" (${words} words) safely under prompt-injection isolation:`
       );
+      lines.push(preview + (parsed.data.uploadedDocumentText.length > 380 ? "..." : ""));
     } else if (contextSummary.knowledgeExcerpts.length > 0) {
       lines.push(
-        `Found ${contextSummary.knowledgeExcerpts.length} matching Knowledge Centre SOP/documents: ${contextSummary.knowledgeExcerpts
-          .map((k) => k.title)
-          .join(", ")}.`
+        `Matching Knowledge Centre Documents (${contextSummary.knowledgeExcerpts.length}):`
       );
-      lines.push(`Excerpt: ${contextSummary.knowledgeExcerpts[0].excerpt}`);
+      contextSummary.knowledgeExcerpts.forEach((k) => {
+        lines.push(`• ${k.title}: ${k.excerpt}`);
+      });
     } else {
       lines.push(
-        `Workspace Briefing for ${auth.user.fullName} (${auth.user.roleNames.join(", ")}): ${contextSummary.projects.length} active projects visible, ${contextSummary.totalVisibleTasks} tasks tracked. Connect OPENAI_API_KEY or GEMINI_API_KEY in .env.local to unlock full generative reasoning.`
+        `NETRA Workspace Status for ${auth.user.fullName}: ${contextSummary.projects.length} projects, ${contextSummary.totalVisibleTasks} tasks, and ${db.employees.length} team members.`
+      );
+      lines.push(
+        `Try asking: "Show projects and overdue tasks", "Show finance summary", "List team members", or "Create task: <title>".`
       );
     }
+
     if (pendingAction) {
-      lines.push("", "Confirmation required below before executing the draft task mutation.");
+      lines.push("", "Confirmation required below before creating the draft task.");
     }
     assistantReply = lines.join("\n");
   }

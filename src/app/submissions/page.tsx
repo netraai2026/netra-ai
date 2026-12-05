@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, Plus, GitBranch, CheckCircle2 } from "lucide-react";
+import { FileText, Plus, GitBranch, CheckCircle2, Upload } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import {
   PageTransition,
@@ -35,33 +35,79 @@ export default function SubmissionsPage() {
   const [projectId, setProjectId] = useState("");
   const [githubReference, setGithubReference] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
+  const [uploadedFile, setUploadedFile] = useState<{
+    fileName: string;
+    base64Content: string;
+    mimeType: string;
+    fileSize: number;
+  } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [reviewComment, setReviewComment] = useState<Record<string, string>>({});
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setUploadedFile(null);
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      notify("File size must be under 4 MB for direct GitHub sync.", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      setUploadedFile({
+        fileName: file.name,
+        base64Content: base64,
+        mimeType: file.type || "application/octet-stream",
+        fileSize: file.size,
+      });
+      setAttachmentName(file.name);
+    };
+    reader.readAsDataURL(file);
+  }
 
   async function submitWork(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/submissions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        description,
-        submissionType,
-        projectId: projectId || null,
-        githubReference: githubReference || undefined,
-        attachmentNames: attachmentName ? [attachmentName] : [],
-      }),
-    });
-    if (!res.ok) {
-      notify("Unable to submit work.", "error");
-      return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description,
+          submissionType,
+          projectId: projectId || null,
+          githubReference: githubReference || undefined,
+          attachmentNames: attachmentName && !uploadedFile ? [attachmentName] : [],
+          uploadedFile: uploadedFile || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        notify(json.error || "Unable to submit work.", "error");
+        return;
+      }
+      setTitle("");
+      setDescription("");
+      setGithubReference("");
+      setAttachmentName("");
+      setUploadedFile(null);
+      setShowNew(false);
+      if (json.githubSync?.committed) {
+        notify(`Submitted & committed to GitHub (${json.githubSync.repoFullName}).`, "success");
+      } else if (json.githubSync?.note) {
+        notify(`Submitted in portal. ${json.githubSync.note}`, "success");
+      } else {
+        notify("Work submission recorded.", "success");
+      }
+      await reload();
+    } finally {
+      setSubmitting(false);
     }
-    setTitle("");
-    setDescription("");
-    setGithubReference("");
-    setAttachmentName("");
-    setShowNew(false);
-    notify("Work submission recorded.", "success");
-    await reload();
   }
 
   async function reviewSubmission(id: string, reviewStatus: SubmissionReviewStatus) {
@@ -150,12 +196,13 @@ export default function SubmissionsPage() {
                   placeholder="GitHub PR / Commit ref (e.g. org/repo#12)"
                   className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
                 />
-                <input
-                  value={attachmentName}
-                  onChange={(e) => setAttachmentName(e.target.value)}
-                  placeholder="Attachment filename (e.g. report.pdf)"
-                  className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
-                />
+                <label className="flex items-center gap-2 bg-[#121215] border border-dashed border-[#BFC2C7]/30 hover:border-white/50 rounded-xl px-3 py-2 text-[12.5px] text-[#BFC2C7] cursor-pointer">
+                  <Upload className="w-4 h-4 text-[#D7193F] shrink-0" />
+                  <span className="truncate">
+                    {uploadedFile ? `Attached: ${uploadedFile.fileName}` : "Upload File (auto-commits to GitHub)"}
+                  </span>
+                  <input type="file" onChange={handleFileChange} className="hidden" />
+                </label>
                 <textarea
                   required
                   rows={3}
@@ -174,9 +221,10 @@ export default function SubmissionsPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-white text-[#090909] font-semibold text-[12.5px]"
+                    disabled={submitting}
+                    className="px-4 py-1.5 rounded-lg bg-white text-[#090909] font-semibold text-[12.5px] disabled:opacity-60"
                   >
-                    Submit Work
+                    {submitting ? "Uploading & Submitting..." : "Submit Work"}
                   </button>
                 </div>
               </form>

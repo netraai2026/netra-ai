@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { formatINR } from "@/lib/format";
 import {
   Calculator,
   CheckCircle2,
@@ -203,7 +204,7 @@ export default function FinanceCentrePage() {
         amount: tripCalc.total,
         departmentId: tripDept || null,
         projectId: tripProj || null,
-        description: `Estimated trip budget ($${tripCalc.perPerson.toFixed(2)}/person). Marked ESTIMATE until Finance approval.`,
+        description: `Estimated trip budget (${formatINR(tripCalc.perPerson)}/person). Marked ESTIMATE until Finance approval.`,
         isEstimate: true,
         requestReimbursement: false,
       }),
@@ -380,31 +381,31 @@ export default function FinanceCentrePage() {
             <SpotlightCard className="p-4">
               <div className="text-[10px] font-mono uppercase text-[#929292]">Incoming Funds</div>
               <div className="font-display text-xl font-bold text-white mt-1">
-                $<AnimatedCounter value={summary.incomingFunds} />
+                ₹<AnimatedCounter value={summary.incomingFunds} />
               </div>
             </SpotlightCard>
             <SpotlightCard className="p-4">
               <div className="text-[10px] font-mono uppercase text-[#929292]">Approved Budgets</div>
               <div className="font-display text-xl font-bold text-white mt-1">
-                $<AnimatedCounter value={summary.approvedBudgets} />
+                ₹<AnimatedCounter value={summary.approvedBudgets} />
               </div>
             </SpotlightCard>
             <SpotlightCard className="p-4">
               <div className="text-[10px] font-mono uppercase text-[#929292]">Approved Expenses</div>
               <div className="font-display text-xl font-bold text-white mt-1">
-                $<AnimatedCounter value={summary.approvedExpenses} />
+                ₹<AnimatedCounter value={summary.approvedExpenses} />
               </div>
             </SpotlightCard>
             <SpotlightCard className="p-4">
               <div className="text-[10px] font-mono uppercase text-[#929292]">Actual Paid Out</div>
               <div className="font-display text-xl font-bold text-emerald-400 mt-1">
-                $<AnimatedCounter value={summary.paidOutflows} />
+                ₹<AnimatedCounter value={summary.paidOutflows} />
               </div>
             </SpotlightCard>
             <SpotlightCard accent="crimson" className="p-4">
               <div className="text-[10px] font-mono uppercase text-[#929292]">Pending Claims</div>
               <div className="font-display text-xl font-bold text-white mt-1">
-                $<AnimatedCounter value={summary.pendingClaims} />
+                ₹<AnimatedCounter value={summary.pendingClaims} />
               </div>
             </SpotlightCard>
           </div>
@@ -444,7 +445,7 @@ export default function FinanceCentrePage() {
                   <div key={f.id} className="rounded-xl bg-[#121215] border border-[#BFC2C7]/12 p-3">
                     <div className="flex justify-between text-[12px]">
                       <span className="font-medium text-white">{f.title}</span>
-                      <span className="font-mono text-emerald-400">+${f.amount.toLocaleString()}</span>
+                      <span className="font-mono text-emerald-400">+{formatINR(f.amount)}</span>
                     </div>
                     <div className="text-[11px] font-mono text-[#929292] mt-1">
                       {f.sourceName} · {f.referenceNumber}
@@ -479,7 +480,7 @@ export default function FinanceCentrePage() {
                   <select value={expCategory} onChange={(e) => setExpCategory(e.target.value as ExpenseCategory)} className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white">
                     {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
-                  <input required type="number" step="0.01" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount (USD)" className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
+                  <input required type="number" step="0.01" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount (INR / ₹)" className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
                   <select value={expDept} onChange={(e) => setExpDept(e.target.value)} className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white">
                     <option value="">Department</option>
                     {data.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -524,7 +525,7 @@ export default function FinanceCentrePage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-white font-semibold">${e.amount.toLocaleString()}</span>
+                        <span className="font-mono text-white font-semibold">{formatINR(e.amount)}</span>
                         {data.finance.canApproveFinance && e.approvalStatus === "pending" && (
                           <>
                             <button type="button" onClick={() => decideExpense(e.id, true)} className="px-2.5 py-1 rounded-lg bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 text-[11px]">
@@ -611,11 +612,11 @@ export default function FinanceCentrePage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl bg-[#121215] p-3.5 border border-[#BFC2C7]/12">
                       <div className="text-[10.5px] font-mono text-[#929292]">ESTIMATED TOTAL</div>
-                      <div className="font-display text-2xl font-bold text-white mt-1">${tripCalc.total.toLocaleString()}</div>
+                      <div className="font-display text-2xl font-bold text-white mt-1">{formatINR(tripCalc.total)}</div>
                     </div>
                     <div className="rounded-xl bg-[#121215] p-3.5 border border-[#BFC2C7]/12">
                       <div className="text-[10.5px] font-mono text-[#929292]">PER-PERSON COST</div>
-                      <div className="font-display text-2xl font-bold text-white mt-1">${tripCalc.perPerson.toFixed(2)}</div>
+                      <div className="font-display text-2xl font-bold text-white mt-1">{formatINR(tripCalc.perPerson)}</div>
                     </div>
                     <div className="rounded-xl bg-[#121215] p-3.5 border border-[#BFC2C7]/12">
                       <div className="text-[10.5px] font-mono text-[#929292]">DEPT BUDGET IMPACT</div>
@@ -628,7 +629,7 @@ export default function FinanceCentrePage() {
                   </div>
                   <div className="rounded-xl bg-[#121215] p-3.5 border border-[#BFC2C7]/12 flex justify-between items-center">
                     <span className="text-[12.5px] text-[#929292]">Remaining Department Budget After Trip</span>
-                    <span className="font-mono text-white font-semibold">${tripCalc.remainingBudget.toLocaleString()}</span>
+                    <span className="font-mono text-white font-semibold">{formatINR(tripCalc.remainingBudget)}</span>
                   </div>
                 </div>
                 <button
@@ -659,7 +660,7 @@ export default function FinanceCentrePage() {
                         />
                       </div>
                       <div className="text-[11.5px] font-mono text-[#929292] mt-1">
-                        Amount: ${r.amount.toLocaleString()} {r.paymentId ? `· Verified Payment ${r.paymentId}` : ""}
+                        Amount: {formatINR(r.amount)} {r.paymentId ? `· Verified Payment ${r.paymentId}` : ""}
                       </div>
                     </div>
                     {data.finance.canApproveFinance && (
@@ -725,7 +726,7 @@ export default function FinanceCentrePage() {
                           <div className="text-[11px] font-mono text-[#929292]">Due {inv.dueDate}</div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-white font-semibold">${inv.totalAmount.toLocaleString()}</span>
+                          <span className="font-mono text-white font-semibold">{formatINR(inv.totalAmount)}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -775,14 +776,14 @@ export default function FinanceCentrePage() {
                         <tr key={it.id}>
                           <td className="border p-2">{it.description}</td>
                           <td className="border p-2 text-right">{it.quantity}</td>
-                          <td className="border p-2 text-right">${it.unitPrice.toFixed(2)}</td>
-                          <td className="border p-2 text-right">${it.lineTotal.toFixed(2)}</td>
+                          <td className="border p-2 text-right">{formatINR(it.unitPrice)}</td>
+                          <td className="border p-2 text-right">{formatINR(it.lineTotal)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   <div className="text-right font-bold text-lg">
-                    Total (incl. {printableInvoice.taxRate}% tax): ${printableInvoice.totalAmount.toFixed(2)}
+                    Total (incl. {printableInvoice.taxRate}% tax): {formatINR(printableInvoice.totalAmount)}
                   </div>
                 </div>
               )}

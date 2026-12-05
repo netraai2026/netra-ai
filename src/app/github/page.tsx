@@ -18,12 +18,17 @@ export default function GitHubHubPage() {
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState<{
     configured: boolean;
+    hasToken: boolean;
+    repoFullName: string | null;
+    branch: string;
     hasWebhookSecret: boolean;
-    appIdPresent: boolean;
   } | null>(null);
   const [repos, setRepos] = useState<GitHubRepository[]>([]);
   const [logs, setLogs] = useState<GitHubSyncLog[]>([]);
   const [repoName, setRepoName] = useState("");
+  const [branch, setBranch] = useState("main");
+  const [githubToken, setGithubToken] = useState("");
+  const [saving, setSaving] = useState(false);
 
   async function loadGitHub() {
     try {
@@ -31,6 +36,8 @@ export default function GitHubHubPage() {
       if (res.ok) {
         const d = await res.json();
         setConfig(d.config);
+        if (d.config?.repoFullName && !repoName) setRepoName(d.config.repoFullName);
+        if (d.config?.branch) setBranch(d.config.branch);
         setRepos(d.repositories || []);
         setLogs(d.syncLogs || []);
       }
@@ -46,6 +53,8 @@ export default function GitHubHubPage() {
       .then((d) => {
         if (!active || !d) return;
         setConfig(d.config);
+        if (d.config?.repoFullName) setRepoName(d.config.repoFullName);
+        if (d.config?.branch) setBranch(d.config.branch);
         setRepos(d.repositories || []);
         setLogs(d.syncLogs || []);
       })
@@ -59,20 +68,29 @@ export default function GitHubHubPage() {
 
   async function triggerSync(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/github", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fullName: repoName }),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      notify(d.error || "GitHub App not connected.", "error");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: repoName,
+          branch: branch || "main",
+          githubToken: githubToken.trim() || undefined,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        notify(d.error || "Failed to connect GitHub repository.", "error");
+        await loadGitHub();
+        return;
+      }
+      notify(d.message || "Repository connected and synced.", "success");
+      setGithubToken("");
       await loadGitHub();
-      return;
+    } finally {
+      setSaving(false);
     }
-    notify(d.message || "Repository synced.", "success");
-    setRepoName("");
-    await loadGitHub();
   }
 
   return (
@@ -96,22 +114,29 @@ export default function GitHubHubPage() {
             />
           </div>
 
-          {!config?.configured && (
+          {!config?.configured ? (
             <SpotlightCard accent="crimson" className="p-5 space-y-2.5">
               <div className="flex items-center gap-2 font-display font-semibold text-white">
                 <AlertTriangle className="w-4 h-4 text-[#D7193F]" />
-                <span>GitHub App Credentials Not Configured</span>
+                <span>Connect Your Team GitHub Repository</span>
               </div>
               <p className="text-[13px] text-[#BFC2C7]">
-                To connect live repositories, branches, commits, and pull requests without exposing personal access tokens to the browser, configure{" "}
-                <code className="text-white font-mono">GITHUB_APP_ID</code>,{" "}
-                <code className="text-white font-mono">GITHUB_APP_PRIVATE_KEY</code>, and{" "}
-                <code className="text-white font-mono">GITHUB_WEBHOOK_SECRET</code> in{" "}
-                <code className="text-white font-mono">.env.local</code>.
+                Enter the target repository (<code className="text-white font-mono">owner/repo</code>), branch, and a GitHub Personal Access Token (stored securely server-side, never exposed to the browser). Once connected, all files uploaded in{" "}
+                <strong className="text-white">Work Submissions</strong> and <strong className="text-white">Research Hub</strong> are automatically committed into <code className="text-white font-mono">submissions/</code> and <code className="text-white font-mono">research/</code>.
               </p>
-              <div className="text-[11.5px] font-mono text-[#929292]">
-                Verified HMAC-SHA256 Webhook Endpoint: <span className="text-white">/api/github/webhook</span> · Protected branch auto-merge is permanently disabled.
+            </SpotlightCard>
+          ) : (
+            <SpotlightCard className="p-5 space-y-2 border border-emerald-500/30">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2 font-display font-semibold text-white">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Connected Repository: <code className="font-mono text-emerald-300">{config.repoFullName}</code> ({config.branch})</span>
+                </div>
+                <StatusBadge label="AUTO-COMMIT ACTIVE" tone="success" />
               </div>
+              <p className="text-[12.5px] text-[#BFC2C7]">
+                Submissions and research file uploads commit directly to <code className="text-white font-mono">{config.repoFullName}</code> on branch <code className="text-white font-mono">{config.branch}</code>.
+              </p>
             </SpotlightCard>
           )}
 
@@ -121,19 +146,33 @@ export default function GitHubHubPage() {
                 <ShieldCheck className="w-4 h-4 text-[#BFC2C7]" /> Connect & Synchronise Repository
               </h2>
             </div>
-            <form onSubmit={triggerSync} className="flex flex-wrap gap-2">
+            <form onSubmit={triggerSync} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
               <input
                 required
                 value={repoName}
                 onChange={(e) => setRepoName(e.target.value)}
-                placeholder="owner/repository (e.g. netra-ai/control-plane)"
-                className="flex-1 min-w-[240px] bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+                placeholder="owner/repository (e.g. netraai2026/netra-ai)"
+                className="md:col-span-2 bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+              />
+              <input
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                placeholder="Branch (e.g. main)"
+                className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
+              />
+              <input
+                type="password"
+                value={githubToken}
+                onChange={(e) => setGithubToken(e.target.value)}
+                placeholder={config?.hasToken ? "Token saved (leave blank to keep)" : "GitHub PAT (repo scope)"}
+                className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] font-mono text-white"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#090909] font-semibold text-[12.5px]"
+                disabled={saving}
+                className="md:col-span-4 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#090909] font-semibold text-[12.5px] disabled:opacity-60"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Synchronise Repository
+                <RefreshCw className="w-3.5 h-3.5" /> {saving ? "Verifying & Connecting..." : "Save & Connect Repository"}
               </button>
             </form>
           </SpotlightCard>

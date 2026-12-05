@@ -431,7 +431,7 @@ export interface ResearchProject {
   departmentId: string | null;
   status: "proposed" | "active" | "peer_review" | "completed" | "archived";
   progressPct: number;
-  findings: { id: string; title: string; summary: string; impact: string; authorId: string; createdAt: string }[];
+  findings: { id: string; title: string; summary: string; impact: string; authorId: string; createdAt: string; fileName?: string; fileUrl?: string; commitSha?: string }[];
   sources: { id: string; title: string; url: string; citation: string }[];
   interviews: { id: string; subjectLabel: string; type: "interview" | "survey" | "field_study"; conductedAt: string; notes: string }[];
   reports: { id: string; title: string; bodyMarkdown: string; status: "draft" | "submitted" | "approved" | "published"; updatedAt: string }[];
@@ -507,6 +507,8 @@ export interface ConnectMessage {
   senderId: string;
   parentMessageId?: string | null;
   body: string;
+  attachmentName?: string | null;
+  attachmentDataUrl?: string | null;
   reactions: Record<string, string[]>;
   isPinned: boolean;
   createdAt: string;

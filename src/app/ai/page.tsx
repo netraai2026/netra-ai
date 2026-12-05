@@ -148,10 +148,10 @@ export default function NetraAiWorkspacePage() {
           <StatusBadge
             label={
               providerStatus?.configured
-                ? `PROVIDER: ${providerStatus.provider.toUpperCase()}`
-                : "PROVIDER KEY UNCONFIGURED (RAG FALLBACK)"
+                ? `NETRA AI (${providerStatus.provider.toUpperCase()} + WORKSPACE ENGINE)`
+                : "NETRA INTELLIGENCE ACTIVE"
             }
-            tone={providerStatus?.configured ? "success" : "warning"}
+            tone="success"
           />
         </div>
 

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
 import { useNetraApp } from "@/components/providers/app-providers";
+import { formatINR } from "@/lib/format";
 
 export default function ProjectsPage() {
   const { data, loading, reload } = useWorkspace();
@@ -155,7 +156,7 @@ export default function ProjectsPage() {
                   type="number"
                   value={allocatedBudget}
                   onChange={(e) => setAllocatedBudget(e.target.value)}
-                  placeholder="Allocated Budget (USD)"
+                  placeholder="Allocated Budget (INR / ₹)"
                   className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
                 />
                 <select
@@ -213,7 +214,7 @@ export default function ProjectsPage() {
                     </div>
                     <div className="text-right font-mono text-[12px] flex items-center gap-3">
                       <div>
-                        <div className="text-white font-semibold">${p.allocatedBudget.toLocaleString()}</div>
+                        <div className="text-white font-semibold">{formatINR(p.allocatedBudget)}</div>
                         <div className="text-[10px] text-[#929292]">BUDGET</div>
                       </div>
                       <button

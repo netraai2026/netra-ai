@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, requirePermission, requireUser, userHasPermission } from "@/lib/server/auth";
+import { commitFileToConnectedGitHub } from "@/lib/server/github-sync";
 import { mutateDb, readDb } from "@/lib/server/store";
 
 const submissionSchema = z.object({
@@ -22,6 +23,14 @@ const submissionSchema = z.object({
   departmentId: z.string().nullable().optional(),
   githubReference: z.string().optional(),
   attachmentNames: z.array(z.string()).optional(),
+  uploadedFile: z
+    .object({
+      fileName: z.string().min(1),
+      base64Content: z.string().min(1),
+      mimeType: z.string().optional(),
+      fileSize: z.number().optional(),
+    })
+    .optional(),
 });
 
 const dailyReportSchema = z.object({
@@ -95,8 +104,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid work submission payload." }, { status: 400 });
   }
 
+  let githubSync: Awaited<ReturnType<typeof commitFileToConnectedGitHub>> | null = null;
+  if (parsed.data.uploadedFile) {
+    githubSync = await commitFileToConnectedGitHub({
+      fileName: parsed.data.uploadedFile.fileName,
+      base64Content: parsed.data.uploadedFile.base64Content,
+      folder: "submissions",
+      commitMessage: `feat(submissions): ${parsed.data.title.trim()} (${parsed.data.uploadedFile.fileName})`,
+      authorName: auth.user.fullName,
+    });
+  }
+
   const submission = await mutateDb((db) => {
     const now = new Date().toISOString();
+    const extraAttachment = parsed.data.uploadedFile
+      ? [
+          {
+            id: `att-${crypto.randomUUID().slice(0, 6)}`,
+            fileName: parsed.data.uploadedFile.fileName,
+            fileSize: parsed.data.uploadedFile.fileSize ?? 0,
+            mimeType: parsed.data.uploadedFile.mimeType || "application/octet-stream",
+            uploadedBy: auth.user.id,
+            uploadedAt: now,
+          },
+        ]
+      : [];
     const sub = {
       id: `subm-${crypto.randomUUID().slice(0, 8)}`,
       title: parsed.data.title.trim(),
@@ -106,15 +138,18 @@ export async function POST(req: NextRequest) {
       projectId: parsed.data.projectId ?? null,
       departmentId: parsed.data.departmentId ?? auth.user.departmentId,
       submissionDate: now.slice(0, 10),
-      attachments: (parsed.data.attachmentNames || []).map((name) => ({
-        id: `att-${crypto.randomUUID().slice(0, 6)}`,
-        fileName: name,
-        fileSize: 0,
-        mimeType: "application/octet-stream",
-        uploadedBy: auth.user.id,
-        uploadedAt: now,
-      })),
-      githubReference: parsed.data.githubReference?.trim() || undefined,
+      attachments: [
+        ...extraAttachment,
+        ...(parsed.data.attachmentNames || []).map((name) => ({
+          id: `att-${crypto.randomUUID().slice(0, 6)}`,
+          fileName: name,
+          fileSize: 0,
+          mimeType: "application/octet-stream",
+          uploadedBy: auth.user.id,
+          uploadedAt: now,
+        })),
+      ],
+      githubReference: githubSync?.fileUrl || parsed.data.githubReference?.trim() || undefined,
       reviewStatus: "submitted" as const,
       history: [{ status: "submitted" as const, actorId: auth.user.id, at: now }],
       createdAt: now,
@@ -127,12 +162,16 @@ export async function POST(req: NextRequest) {
       module: "submissions",
       resourceId: sub.id,
       severity: "info",
-      metadata: { type: sub.submissionType, title: sub.title },
+      metadata: {
+        type: sub.submissionType,
+        title: sub.title,
+        githubCommitted: Boolean(githubSync?.committed),
+      },
     });
     return sub;
   });
 
-  return NextResponse.json({ submission }, { status: 201 });
+  return NextResponse.json({ submission, githubSync }, { status: 201 });
 }
 
 export async function PATCH(req: NextRequest) {
