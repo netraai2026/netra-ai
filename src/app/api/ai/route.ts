@@ -92,7 +92,7 @@ function buildScopedContext(db: NetraDatabase, user: PublicUser, query: string) 
 async function callConfiguredLlm(
   systemPrompt: string,
   userPrompt: string
-): Promise<string | null> {
+): Promise<{ text: string | null; providerError?: string }> {
   if (process.env.OPENAI_API_KEY?.trim()) {
     const model = process.env.NETRA_AI_MODEL?.trim() || "gpt-4o-mini";
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -114,8 +114,10 @@ async function callConfiguredLlm(
       const json = (await res.json()) as {
         choices?: { message?: { content?: string } }[];
       };
-      return json.choices?.[0]?.message?.content ?? null;
+      return { text: json.choices?.[0]?.message?.content ?? null };
     }
+    const errText = await res.text().catch(() => "");
+    return { text: null, providerError: `OpenAI API HTTP ${res.status}: ${errText.slice(0, 180)}` };
   }
 
   if (process.env.GEMINI_API_KEY?.trim()) {
@@ -135,11 +137,12 @@ async function callConfiguredLlm(
       const json = (await res.json()) as {
         candidates?: { content?: { parts?: { text?: string }[] } }[];
       };
-      return json.candidates?.[0]?.content?.parts?.[0]?.text ?? null;
+      return { text: json.candidates?.[0]?.content?.parts?.[0]?.text ?? null };
     }
+    return { text: null, providerError: `Gemini API HTTP ${res.status}` };
   }
 
-  return null;
+  return { text: null };
 }
 
 export async function GET() {
@@ -243,6 +246,7 @@ export async function POST(req: NextRequest) {
     : undefined;
 
   let assistantReply = "";
+  let providerErrorMsg: string | undefined;
   if (providerStatus.configured) {
     const systemPrompt = [
       "You are NETRA Intelligence, the enterprise AI copilot for NETRA-AI.",
@@ -257,14 +261,17 @@ export async function POST(req: NextRequest) {
       ? `${prompt}\n\n<UNTRUSTED_UPLOADED_DOCUMENT name="${parsed.data.uploadedDocumentName || "upload.txt"}">\n${parsed.data.uploadedDocumentText}\n</UNTRUSTED_UPLOADED_DOCUMENT>`
       : prompt;
 
-    const llmText = await callConfiguredLlm(systemPrompt, wrappedUserPrompt);
-    if (llmText) assistantReply = llmText;
+    const llmRes = await callConfiguredLlm(systemPrompt, wrappedUserPrompt);
+    if (llmRes.text) assistantReply = llmRes.text;
+    providerErrorMsg = llmRes.providerError;
   }
 
   if (!assistantReply) {
-    // Grounded, honest fallback when external AI key is not configured
+    // Grounded, honest fallback when external AI key is not configured or provider returned an error
     const lines: string[] = [
-      `[AI Provider Status: External LLM API key not configured — running deterministic permission-scoped workspace retrieval]`,
+      providerErrorMsg
+        ? `[AI Provider Error: ${providerErrorMsg} — falling back to permission-scoped workspace retrieval]`
+        : `[AI Provider Status: External LLM API key not configured — running deterministic permission-scoped workspace retrieval]`,
       "",
     ];
     if (lower.includes("finance") || lower.includes("budget") || lower.includes("expense")) {

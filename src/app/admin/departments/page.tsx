@@ -53,6 +53,19 @@ export default function AdminDepartmentsPage() {
     await reload();
   }
 
+  async function deleteDept(id: string, name: string) {
+    if (!window.confirm(`Delete department "${name}"?`)) return;
+    const res = await fetch(`/api/employees?kind=department&id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      notify("Department deleted.", "success");
+      await reload();
+    } else {
+      notify("Requires departments:delete permission.", "error");
+    }
+  }
+
   return (
     <PortalShell requireAdmin>
       {loading || !data ? (
@@ -91,7 +104,16 @@ export default function AdminDepartmentsPage() {
                       <div className="text-[13px] font-medium text-white">{d.name}</div>
                       <div className="text-[11px] text-[#929292]">{d.description}</div>
                     </div>
-                    <StatusBadge label={d.code} tone="titanium" />
+                    <div className="flex items-center gap-2">
+                      <StatusBadge label={d.code} tone="titanium" />
+                      <button
+                        type="button"
+                        onClick={() => deleteDept(d.id, d.name)}
+                        className="px-2 py-0.5 rounded bg-[#260D14] border border-[#D7193F]/40 text-[#FF8A9E] text-[11px]"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

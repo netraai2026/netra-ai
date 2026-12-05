@@ -208,6 +208,31 @@ export async function POST(req: NextRequest) {
   }
 
   // 4. Academy & Knowledge
+  if (domain === "academy_create") {
+    const title = String(body.title || "").trim();
+    const description = String(body.description || "").trim();
+    const lessonTitle = String(body.lessonTitle || "Module 1: Overview").trim();
+    const lessonContent = String(body.lessonContent || "Course content.").trim();
+    if (!title) return NextResponse.json({ error: "Course title required." }, { status: 400 });
+    const course = await mutateDb((db) => {
+      const c = {
+        id: `crs-${crypto.randomUUID().slice(0, 8)}`,
+        code: `NTR-ACAD-${101 + db.courses.length}`,
+        title,
+        description: description || "Internal training course",
+        track: String(body.track || "General"),
+        difficulty: (String(body.difficulty || "foundational") as "foundational" | "intermediate" | "advanced"),
+        estimatedMinutes: 30,
+        lessons: [{ id: `les-${crypto.randomUUID().slice(0, 6)}`, title: lessonTitle, content: lessonContent, durationMinutes: 30 }],
+        quiz: [],
+        enrolments: [],
+      };
+      db.courses.unshift(c);
+      return c;
+    });
+    return NextResponse.json({ course }, { status: 201 });
+  }
+
   if (domain === "academy_progress") {
     const courseId = String(body.courseId || "");
     const lessonId = body.lessonId ? String(body.lessonId) : null;
