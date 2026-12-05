@@ -155,9 +155,9 @@ export default function NetraAiWorkspacePage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-11rem)]">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-11rem)] min-h-0">
           {/* Searchable History */}
-          <SpotlightCard className="p-4 flex flex-col gap-3 overflow-hidden">
+          <SpotlightCard className="p-4 flex flex-col gap-3 overflow-hidden min-h-0">
             <button
               type="button"
               onClick={() => setActiveConvId("")}
@@ -193,8 +193,8 @@ export default function NetraAiWorkspacePage() {
           </SpotlightCard>
 
           {/* Chat Workspace */}
-          <SpotlightCard className="lg:col-span-3 flex flex-col overflow-hidden">
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <SpotlightCard className="lg:col-span-3 flex flex-col overflow-hidden min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
               {!activeConv ? (
                 <div className="space-y-4 py-6">
                   <div className="flex items-center gap-2 text-white font-display text-lg font-semibold">

@@ -8,7 +8,7 @@ import {
   toPublicUser,
 } from "@/lib/server/auth";
 import { hashPassword, sha256 } from "@/lib/server/crypto";
-import { mutateDb, readDb } from "@/lib/server/store";
+import { hydrateDb, mutateDb } from "@/lib/server/store";
 
 const createDeptSchema = z.object({
   kind: z.literal("department"),
@@ -39,7 +39,7 @@ const createEmployeeSchema = z.object({
   kind: z.literal("employee"),
   email: z.string().email(),
   fullName: z.string().min(2),
-  password: z.string().min(10),
+  password: z.string().min(6),
   departmentId: z.string().nullable().optional(),
   designationId: z.string().nullable().optional(),
   roleIds: z.array(z.string()).min(1),
@@ -52,6 +52,7 @@ const lifecyclePatchSchema = z.object({
   action: z.enum(["update", "suspend", "reactivate", "offboard", "transfer", "revoke_access"]),
   fullName: z.string().min(2).optional(),
   email: z.string().email().optional(),
+  newPassword: z.string().min(6).optional(),
   workLocation: z.string().optional(),
   employmentType: z.enum(["full_time", "part_time", "contractor", "intern"]).optional(),
   bio: z.string().optional(),
@@ -66,7 +67,7 @@ const lifecyclePatchSchema = z.object({
 export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
-  const db = readDb();
+  const db = await hydrateDb();
   return NextResponse.json({
     employees: db.employees.map((e) => toPublicUser(db, e)),
     departments: db.departments,
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest) {
       accountStatus: "active" as const,
       isAdminAccount: false,
       mfaEnabled: false,
-      passwordHash: hashPassword(parsed.data.password),
+      passwordHash: hashPassword(parsed.data.password.trim()),
       roleIds: parsed.data.roleIds,
       createdAt: now,
     };
@@ -291,6 +292,9 @@ export async function PATCH(req: NextRequest) {
     }
     if (parsed.data.fullName !== undefined) emp.fullName = parsed.data.fullName.trim();
     if (parsed.data.email !== undefined) emp.email = parsed.data.email.trim().toLowerCase();
+    if (parsed.data.newPassword && parsed.data.newPassword.trim().length >= 6) {
+      emp.passwordHash = hashPassword(parsed.data.newPassword.trim());
+    }
     if (parsed.data.workLocation !== undefined) emp.workLocation = parsed.data.workLocation.trim();
     if (parsed.data.employmentType !== undefined) emp.employmentType = parsed.data.employmentType;
     if (parsed.data.bio !== undefined) emp.bio = parsed.data.bio.trim();

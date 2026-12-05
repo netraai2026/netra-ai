@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Lock, ArrowRight, ShieldAlert, KeyRound } from "lucide-react";
+import { Lock, ArrowRight, ShieldAlert, KeyRound, Eye, EyeOff } from "lucide-react";
 import { NetraLogo } from "@/components/brand/netra-logo";
 import { NetworkIntelligenceBackdrop } from "@/components/visuals/netra-signature-visuals";
 import { MagneticButton, PageTransition } from "@/components/ui/motion-primitives";
@@ -12,6 +12,7 @@ export default function EmployeeLoginPage() {
   const { refreshSession, notify } = useNetraApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [needsMfa, setNeedsMfa] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,14 +92,24 @@ export default function EmployeeLoginPage() {
               <label className="block text-[11px] font-mono uppercase tracking-wider text-[#BFC2C7] mb-1.5">
                 Password
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full bg-[#121214] border border-[#BFC2C7]/20 rounded-xl px-3.5 py-2.5 text-[13.5px] text-white placeholder-[#5C5F66] focus:outline-none focus:border-[#BFC2C7]/50"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full bg-[#121214] border border-[#BFC2C7]/20 rounded-xl px-3.5 py-2.5 pr-10 text-[13.5px] text-white placeholder-[#5C5F66] focus:outline-none focus:border-[#BFC2C7]/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-2.5 text-[#929292] hover:text-white"
+                  title={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             {needsMfa && (

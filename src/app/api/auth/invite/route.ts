@@ -3,11 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, attachSessionCookie, toPublicUser } from "@/lib/server/auth";
 import { hashPassword, sha256, signSessionToken } from "@/lib/server/crypto";
-import { mutateDb, readDb } from "@/lib/server/store";
+import { hydrateDb, mutateDb } from "@/lib/server/store";
 
 const acceptInviteSchema = z.object({
   token: z.string().min(8),
-  password: z.string().min(10),
+  password: z.string().min(6),
   fullName: z.string().min(2).optional(),
 });
 
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (!token) {
     return NextResponse.json({ error: "Token required" }, { status: 400 });
   }
-  const db = readDb();
+  const db = await hydrateDb();
   const tokenHash = sha256(token);
   const inv = db.invitations.find((i) => i.tokenHash === tokenHash);
   if (!inv || inv.status !== "pending" || new Date(inv.expiresAt).getTime() < Date.now()) {
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       accountStatus: "active" as const,
       isAdminAccount: false,
       mfaEnabled: false,
-      passwordHash: hashPassword(parsed.data.password),
+      passwordHash: hashPassword(parsed.data.password.trim()),
       roleIds: inv.roleId ? [inv.roleId] : ["role-employee"],
       lastLoginAt: now,
       createdAt: now,

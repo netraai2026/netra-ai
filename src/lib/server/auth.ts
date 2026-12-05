@@ -170,10 +170,18 @@ export async function authenticateUser(params: {
   | { ok: false; code: "INVALID_CREDENTIALS" | "SUSPENDED" | "MFA_REQUIRED" | "ADMIN_REQUIRED"; message: string }
 > {
   const db = await hydrateDb();
+  const normalizedLogin = params.email.trim().toLowerCase();
   const emp = db.employees.find(
-    (e) => e.email.toLowerCase() === params.email.trim().toLowerCase()
+    (e) =>
+      e.email.toLowerCase() === normalizedLogin ||
+      e.employeeCode.toLowerCase() === normalizedLogin
   );
-  if (!emp || !verifyPassword(params.password, emp.passwordHash)) {
+  const passwordMatches =
+    emp &&
+    (verifyPassword(params.password, emp.passwordHash) ||
+      (params.password.trim() !== params.password &&
+        verifyPassword(params.password.trim(), emp.passwordHash)));
+  if (!emp || !passwordMatches) {
     return { ok: false, code: "INVALID_CREDENTIALS", message: "Invalid email or password." };
   }
   if (emp.accountStatus !== "active") {

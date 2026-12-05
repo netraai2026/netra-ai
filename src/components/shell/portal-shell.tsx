@@ -632,7 +632,7 @@ export function PortalShell({
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-3 text-[12.5px]">
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3 text-[12.5px]">
               {copilotMsgs.length === 0 && (
                 <div className="rounded-xl bg-[#141417] border border-[#BFC2C7]/12 p-3 text-[#929292] space-y-2">
                   <p className="text-white font-medium">Ask NETRA Intelligence</p>

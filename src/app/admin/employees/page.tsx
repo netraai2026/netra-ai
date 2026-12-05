@@ -29,6 +29,7 @@ export default function AdminEmployeesPage() {
   const [editingEmp, setEditingEmp] = useState<PublicUser | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
+  const [editPassword, setEditPassword] = useState("");
   const [editLocation, setEditLocation] = useState("");
   const [editDept, setEditDept] = useState("");
   const [editDesig, setEditDesig] = useState("");
@@ -105,6 +106,7 @@ export default function AdminEmployeesPage() {
     setEditingEmp(emp);
     setEditName(emp.fullName);
     setEditEmail(emp.email);
+    setEditPassword("");
     setEditLocation(emp.workLocation || "");
     setEditDept(emp.departmentId || "");
     setEditDesig(emp.designationId || "");
@@ -124,6 +126,7 @@ export default function AdminEmployeesPage() {
         action: editStatus === "suspended" ? "suspend" : "reactivate",
         fullName: editName,
         email: editEmail,
+        newPassword: editPassword.trim() || undefined,
         workLocation: editLocation,
         departmentId: editDept || null,
         designationId: editDesig || null,
@@ -221,7 +224,7 @@ export default function AdminEmployeesPage() {
                 <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
                 <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address" className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
                 {addMode === "direct" ? (
-                  <input required minLength={10} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 10 chars)" className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
+                  <input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 chars)" className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
                 ) : (
                   <div className="flex items-center text-[12px] text-[#929292] px-2">They will set their own password via the link.</div>
                 )}
@@ -349,6 +352,10 @@ export default function AdminEmployeesPage() {
                       <option value="suspended">Suspended</option>
                     </select>
                   </div>
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-mono text-[#929292] mb-1">Reset Password (Optional)</label>
+                  <input minLength={6} type="password" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder="Leave blank to keep existing password" className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white" />
                 </div>
                 <div>
                   <label className="block text-[10.5px] font-mono text-[#929292] mb-1">Location</label>

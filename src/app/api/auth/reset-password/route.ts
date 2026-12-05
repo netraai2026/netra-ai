@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog } from "@/lib/server/auth";
 import { hashPassword, sha256 } from "@/lib/server/crypto";
-import { mutateDb, readDb } from "@/lib/server/store";
+import { hydrateDb, mutateDb } from "@/lib/server/store";
 
 const resetTokens = new Map<string, { email: string; expiresAt: number }>();
 
@@ -11,7 +11,7 @@ const requestSchema = z.object({
   action: z.enum(["request", "complete"]),
   email: z.string().email().optional(),
   token: z.string().optional(),
-  newPassword: z.string().min(10).optional(),
+  newPassword: z.string().min(6).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     if (!email) {
       return NextResponse.json({ error: "Email required." }, { status: 400 });
     }
-    const db = readDb();
+    const db = await hydrateDb();
     const emp = db.employees.find((e) => e.email.toLowerCase() === email);
     if (emp) {
       const rawToken = crypto.randomBytes(24).toString("hex");
