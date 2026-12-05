@@ -1,24 +1,46 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { createInitialSeedDatabase } from "@/lib/server/seed";
 import { NetraDatabase } from "@/lib/types";
 
-const DATA_DIR = path.join(process.cwd(), ".netra-data");
-const DB_PATH = path.join(DATA_DIR, "store.json");
+function resolveDataDir(): string {
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), "netra-data");
+  }
+  return path.join(process.cwd(), ".netra-data");
+}
+
+const globalForNetra = globalThis as unknown as {
+  __netraDbCache?: NetraDatabase;
+};
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 function ensureLoadedSync(): NetraDatabase {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dataDir = resolveDataDir();
+  const dbPath = path.join(dataDir, "store.json");
+
+  try {
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    if (!fs.existsSync(dbPath)) {
+      const initial = globalForNetra.__netraDbCache ?? createInitialSeedDatabase();
+      fs.writeFileSync(dbPath, JSON.stringify(initial, null, 2), "utf8");
+      globalForNetra.__netraDbCache = initial;
+      return initial;
+    }
+    const raw = fs.readFileSync(dbPath, "utf8");
+    const parsed = JSON.parse(raw) as NetraDatabase;
+    globalForNetra.__netraDbCache = parsed;
+    return parsed;
+  } catch {
+    if (!globalForNetra.__netraDbCache) {
+      globalForNetra.__netraDbCache = createInitialSeedDatabase();
+    }
+    return globalForNetra.__netraDbCache;
   }
-  if (!fs.existsSync(DB_PATH)) {
-    const initial = createInitialSeedDatabase();
-    fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
-    return initial;
-  }
-  const raw = fs.readFileSync(DB_PATH, "utf8");
-  return JSON.parse(raw) as NetraDatabase;
 }
 
 export function readDb(): NetraDatabase {
@@ -31,9 +53,19 @@ export async function mutateDb<T>(
   const run = writeQueue.then(async () => {
     const db = ensureLoadedSync();
     const result = await mutator(db);
-    const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf8");
-    fs.renameSync(tmpPath, DB_PATH);
+    globalForNetra.__netraDbCache = db;
+    try {
+      const dataDir = resolveDataDir();
+      const dbPath = path.join(dataDir, "store.json");
+      if (!fs.existsSync(dataDir)) {
+        fs.mkdirSync(dataDir, { recursive: true });
+      }
+      const tmpPath = `${dbPath}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf8");
+      fs.renameSync(tmpPath, dbPath);
+    } catch {
+      // Keep in-memory cache if filesystem is strictly read-only
+    }
     return result;
   });
   writeQueue = run.catch(() => undefined);
@@ -42,9 +74,12 @@ export async function mutateDb<T>(
 
 export function resetDbForTests(customDb?: NetraDatabase): NetraDatabase {
   const db = customDb ?? createInitialSeedDatabase();
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  globalForNetra.__netraDbCache = db;
+  const dataDir = resolveDataDir();
+  const dbPath = path.join(dataDir, "store.json");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
   }
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
+  fs.writeFileSync(dbPath, JSON.stringify(db, null, 2), "utf8");
   return db;
 }
