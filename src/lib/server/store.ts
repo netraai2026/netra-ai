@@ -17,7 +17,12 @@ function resolveDataDir(): string {
 const globalForNetra = globalThis as unknown as {
   __netraDbCache?: NetraDatabase;
   __netraLastHydrateMs?: number;
+  __netraSupabaseStatus?: string;
 };
+
+export function getStorageHealth(): string {
+  return globalForNetra.__netraSupabaseStatus || "uninitialized";
+}
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 
@@ -75,22 +80,29 @@ export async function hydrateDb(force = false): Promise<NetraDatabase> {
           const remoteDb = data.value as NetraDatabase;
           globalForNetra.__netraDbCache = remoteDb;
           globalForNetra.__netraLastHydrateMs = now;
+          globalForNetra.__netraSupabaseStatus = "connected";
           return remoteDb;
         }
         if (!error && !data) {
           // Initialize remote state once if table exists and row is missing
           const local = ensureLoadedSync();
-          await supabase.from("portal_settings").upsert(
+          const { error: upErr } = await supabase.from("portal_settings").upsert(
             { key: SUPABASE_STATE_KEY, value: local },
             { onConflict: "key" }
           );
           globalForNetra.__netraLastHydrateMs = now;
+          globalForNetra.__netraSupabaseStatus = upErr ? `upsert_error:${upErr.message}` : "connected";
           return local;
         }
+        if (error) {
+          globalForNetra.__netraSupabaseStatus = `query_error:${error.message}`;
+        }
       }
-    } catch {
-      // Fallback to local/tmp store if Supabase table not yet migrated
+    } catch (e) {
+      globalForNetra.__netraSupabaseStatus = `exception:${e instanceof Error ? e.message : "unknown"}`;
     }
+  } else {
+    globalForNetra.__netraSupabaseStatus = "admin_key_missing";
   }
 
   const local = ensureLoadedSync();

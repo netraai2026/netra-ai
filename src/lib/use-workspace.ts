@@ -90,6 +90,10 @@ export function useWorkspace() {
   const reload = useCallback(async () => {
     try {
       const res = await fetch("/api/workspace", { cache: "no-store" });
+      if (res.status === 401 && typeof window !== "undefined") {
+        window.location.href = "/login";
+        return;
+      }
       if (!res.ok) {
         setError("Failed to load workspace data.");
         return;
@@ -107,7 +111,13 @@ export function useWorkspace() {
   useEffect(() => {
     let active = true;
     fetch("/api/workspace", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 401 && typeof window !== "undefined") {
+          window.location.href = "/login";
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((json: WorkspaceSnapshot | null) => {
         if (!active) return;
         if (json) {

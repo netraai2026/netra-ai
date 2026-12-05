@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getBootstrapStatus, getCurrentUser } from "@/lib/server/auth";
-import { hydrateDb, readDb } from "@/lib/server/store";
+import { getStorageHealth, hydrateDb, readDb } from "@/lib/server/store";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export async function GET() {
     user,
     isAdminSession,
     bootstrap,
+    storageHealth: getStorageHealth(),
     portalConfig: db.portalConfig,
     integrations: {
       supabaseConfigured: isSupabaseServerConfigured(),
