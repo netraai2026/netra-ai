@@ -139,7 +139,14 @@ export default function ProfilePage() {
               </label>
               <div>
                 <div className="font-mono text-[11px] text-[#929292]">{data.user.employeeCode}</div>
-                <h1 className="font-display text-2xl font-bold text-white">{data.user.fullName}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  {data.user.isSuperAdmin && (
+                    <span className="px-2 py-0.5 rounded-md bg-[#D7193F]/20 border border-[#D7193F]/50 text-[10.5px] font-mono font-bold text-[#FF8A9E]">
+                      FOUNDER
+                    </span>
+                  )}
+                  <h1 className="font-display text-2xl font-bold text-white">{data.user.fullName}</h1>
+                </div>
                 <p className="text-[13px] text-[#BFC2C7]">
                   {data.user.headline || `${data.user.designationTitle || "Member"} · ${data.user.departmentName || "NETRA-AI"}`}
                 </p>

@@ -274,7 +274,12 @@ export default function AdminEmployeesPage() {
                     {emp.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {emp.isSuperAdmin && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#D7193F]/20 border border-[#D7193F]/50 text-[10px] font-mono font-bold tracking-wider text-[#FF8A9E]">
+                          FOUNDER
+                        </span>
+                      )}
                       <span className="font-semibold text-white">{emp.fullName}</span>
                       <StatusBadge label={emp.accountStatus} tone={emp.accountStatus === "active" ? "success" : "crimson"} />
                       {emp.isSuperAdmin && <StatusBadge label="Super Admin" tone="titanium" />}

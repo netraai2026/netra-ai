@@ -298,12 +298,17 @@ export default function DirectoryAndNetworkPage() {
             <Avatar user={author} size="md" />
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
+                {author?.isSuperAdmin && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#D7193F]/20 border border-[#D7193F]/50 text-[9.5px] font-mono font-bold text-[#FF8A9E]">
+                    FOUNDER
+                  </span>
+                )}
                 <span className="font-display font-semibold text-[14.5px] text-white group-hover:text-[#FF7A93] transition-colors">
                   {author?.fullName || "NETRA Member"}
                 </span>
-                {(author?.isSuperAdmin || author?.isAdminAccount) && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#D7193F]/20 border border-[#D7193F]/40 text-[9.5px] font-mono text-[#FF8A9E]">
-                    FOUNDER / ADMIN
+                {!author?.isSuperAdmin && author?.isAdminAccount && (
+                  <span className="px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-[9.5px] font-mono text-[#BFC2C7]">
+                    ADMIN
                   </span>
                 )}
               </div>
@@ -548,7 +553,14 @@ export default function DirectoryAndNetworkPage() {
                   <div className="px-4 pb-4 -mt-8 space-y-3">
                     <Avatar user={data.user} size="lg" />
                     <div>
-                      <div className="font-display font-bold text-white text-[15px]">{data.user.fullName}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {data.user.isSuperAdmin && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#D7193F]/20 border border-[#D7193F]/50 text-[9.5px] font-mono font-bold text-[#FF8A9E]">
+                            FOUNDER
+                          </span>
+                        )}
+                        <span className="font-display font-bold text-white text-[15px]">{data.user.fullName}</span>
+                      </div>
                       <div className="text-[12px] text-[#BFC2C7]">
                         {data.user.headline || `${data.user.designationTitle || "Member"} · ${data.user.departmentName || "NETRA-AI"}`}
                       </div>
@@ -826,7 +838,14 @@ export default function DirectoryAndNetworkPage() {
                         />
                       </div>
                       <div>
-                        <div className="font-display font-semibold text-white text-[15px]">{emp.fullName}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {emp.isSuperAdmin && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#D7193F]/20 border border-[#D7193F]/50 text-[9.5px] font-mono font-bold text-[#FF8A9E]">
+                              FOUNDER
+                            </span>
+                          )}
+                          <span className="font-display font-semibold text-white text-[15px]">{emp.fullName}</span>
+                        </div>
                         <div className="text-[12px] text-[#BFC2C7]">
                           {emp.headline || `${emp.designationTitle || "Member"} · ${emp.departmentName || "NETRA-AI"}`}
                         </div>
@@ -896,7 +915,14 @@ export default function DirectoryAndNetworkPage() {
                     </Link>
                   </div>
                   <div>
-                    <h2 className="font-display text-xl font-bold text-white">{selectedMember.fullName}</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedMember.isSuperAdmin && (
+                        <span className="px-2 py-0.5 rounded bg-[#D7193F]/20 border border-[#D7193F]/50 text-[10px] font-mono font-bold text-[#FF8A9E]">
+                          FOUNDER
+                        </span>
+                      )}
+                      <h2 className="font-display text-xl font-bold text-white">{selectedMember.fullName}</h2>
+                    </div>
                     <p className="text-[13px] text-[#BFC2C7]">
                       {selectedMember.headline || `${selectedMember.designationTitle || "Member"} · ${selectedMember.departmentName || "NETRA-AI"}`}
                     </p>
