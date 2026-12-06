@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, Plus, GitBranch, CheckCircle2, Upload } from "lucide-react";
+import { FileText, Plus, GitBranch, CheckCircle2, Upload, Trash2 } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import {
   PageTransition,
@@ -126,6 +126,20 @@ export default function SubmissionsPage() {
       return;
     }
     notify(`Submission marked ${reviewStatus.replace("_", " ")}.`, "success");
+    await reload();
+  }
+
+  async function deleteSubmission(id: string, subTitle: string) {
+    if (!window.confirm(`Delete submission "${subTitle}"?`)) return;
+    const res = await fetch(`/api/submissions?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(json.error || "Unable to delete submission.", "error");
+      return;
+    }
+    notify("Submission deleted.", "success");
     await reload();
   }
 
@@ -262,11 +276,23 @@ export default function SubmissionsPage() {
                         {proj ? ` · Project ${proj.code}` : ""}
                       </div>
                     </div>
-                    {sub.githubReference && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121215] border border-[#BFC2C7]/15 font-mono text-[11px] text-[#BFC2C7]">
-                        <GitBranch className="w-3.5 h-3.5" /> {sub.githubReference}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sub.githubReference && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121215] border border-[#BFC2C7]/15 font-mono text-[11px] text-[#BFC2C7]">
+                          <GitBranch className="w-3.5 h-3.5" /> {sub.githubReference}
+                        </span>
+                      )}
+                      {(canReview || sub.employeeId === data.user.id) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteSubmission(sub.id, sub.title)}
+                          title="Delete submission"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#260D14] border border-[#D7193F]/40 text-[#FF8A9E] hover:bg-[#38121D] text-[11.5px]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-[13px] text-[#BFC2C7]">{sub.description}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, GitBranch, GitPullRequest, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, GitBranch, GitPullRequest, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import {
   EmptyState,
@@ -94,6 +94,26 @@ export default function GitHubHubPage() {
     }
   }
 
+  async function disconnectRepo(id?: string, label?: string) {
+    const msg = label
+      ? `Disconnect and remove "${label}"?`
+      : "Disconnect the connected GitHub repository and clear its saved token?";
+    if (!window.confirm(msg)) return;
+    const url = id ? `/api/github?id=${encodeURIComponent(id)}` : "/api/github";
+    const res = await fetch(url, { method: "DELETE" });
+    const d = await res.json();
+    if (!res.ok) {
+      notify(d.error || "Unable to disconnect repository.", "error");
+      return;
+    }
+    if (!id) {
+      setRepoName("");
+      setGithubToken("");
+    }
+    notify(d.message || "Repository disconnected.", "success");
+    await loadGitHub();
+  }
+
   return (
     <PortalShell>
       {loading ? (
@@ -142,7 +162,16 @@ export default function GitHubHubPage() {
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
                   <span>Connected Repository: <code className="font-mono text-emerald-300">{config.repoFullName}</code> ({config.branch})</span>
                 </div>
-                <StatusBadge label="AUTO-COMMIT ACTIVE" tone="success" />
+                <div className="flex items-center gap-2">
+                  <StatusBadge label="AUTO-COMMIT ACTIVE" tone="success" />
+                  <button
+                    type="button"
+                    onClick={() => disconnectRepo(undefined, config.repoFullName || undefined)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#260D14] border border-[#D7193F]/45 text-[#FF8A9E] hover:bg-[#38121D] text-[11.5px] font-medium"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Disconnect Repo
+                  </button>
+                </div>
               </div>
               <p className="text-[12.5px] text-[#BFC2C7]">
                 Submissions and research file uploads commit directly to <code className="text-white font-mono">{config.repoFullName}</code> on branch <code className="text-white font-mono">{config.branch}</code>.

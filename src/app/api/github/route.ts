@@ -156,3 +156,46 @@ export async function POST(req: NextRequest) {
     message: `Connected ${ghData.full_name} (${targetBranch}). Uploaded submissions & research files will now push directly to this repo!`,
   });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requirePermission("github", "manage");
+  if (!auth.ok) return auth.response;
+
+  const id = req.nextUrl.searchParams.get("id")?.trim();
+
+  await mutateDb((draft) => {
+    const removedNames = id
+      ? draft.githubRepos.filter((r) => r.id === id).map((r) => r.fullName)
+      : draft.githubRepos.map((r) => r.fullName);
+
+    if (id) {
+      draft.githubRepos = draft.githubRepos.filter((r) => r.id !== id);
+    } else {
+      draft.githubRepos = [];
+    }
+
+    if (draft.githubRepos.length === 0) {
+      delete (draft.portalConfig as unknown as { githubTokenSecret?: string }).githubTokenSecret;
+    }
+
+    draft.githubSyncLogs.unshift({
+      id: `ghlog-${crypto.randomUUID().slice(0, 8)}`,
+      repository: removedNames.join(", ") || "connected-repo",
+      eventType: "REPO_DISCONNECTED",
+      status: "success",
+      details: `Disconnected repository (${removedNames.join(", ") || "all"})`,
+      createdAt: new Date().toISOString(),
+    });
+
+    appendAuditLog(draft, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "GITHUB_REPOSITORY_DISCONNECTED",
+      module: "github",
+      severity: "warning",
+      metadata: { repositories: removedNames },
+    });
+  });
+
+  return NextResponse.json({ ok: true, message: "GitHub repository disconnected." });
+}

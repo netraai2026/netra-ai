@@ -285,3 +285,41 @@ export async function PATCH(req: NextRequest) {
   if (!submission) return NextResponse.json({ error: "Submission not found." }, { status: 404 });
   return NextResponse.json({ submission });
 }
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const id = req.nextUrl.searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json({ error: "Submission id is required." }, { status: 400 });
+  }
+
+  const canApproveAll =
+    auth.user.isSuperAdmin || userHasPermission(auth.user, "submissions", "approve");
+
+  const res = await mutateDb((db) => {
+    const idx = db.submissions.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      return { ok: false as const, status: 404, error: "Submission not found." };
+    }
+    const target = db.submissions[idx];
+    if (target.employeeId !== auth.user.id && !canApproveAll) {
+      return { ok: false as const, status: 403, error: "Forbidden: cannot delete another member's submission." };
+    }
+    db.submissions.splice(idx, 1);
+    appendAuditLog(db, {
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      action: "WORK_SUBMISSION_DELETED",
+      module: "submissions",
+      resourceId: target.id,
+      severity: "warning",
+      metadata: { title: target.title },
+    });
+    return { ok: true as const, id: target.id };
+  });
+
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ ok: true, id: res.id });
+}
