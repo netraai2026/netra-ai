@@ -88,6 +88,7 @@ export interface EmployeeProfile {
   employeeCode: string;
   email: string;
   fullName: string;
+  headline?: string;
   avatarUrl?: string;
   departmentId: string | null;
   teamId: string | null;
@@ -115,6 +116,7 @@ export interface PublicUser {
   employeeCode: string;
   email: string;
   fullName: string;
+  headline?: string;
   avatarUrl?: string;
   departmentId: string | null;
   departmentName?: string;
@@ -722,6 +724,21 @@ export interface ConfigVersion {
   createdAt: string;
 }
 
+export interface SocialPost {
+  id: string;
+  authorId: string;
+  postType: "update" | "meeting_video" | "interview_video" | "milestone" | "article";
+  title?: string;
+  body: string;
+  videoUrl?: string;
+  imageUrl?: string;
+  tags: string[];
+  likes: string[];
+  celebrates: string[];
+  comments: { id: string; authorId: string; body: string; createdAt: string }[];
+  createdAt: string;
+}
+
 export interface NetraDatabase {
   meta: {
     bootstrapConsumed: boolean;
@@ -751,6 +768,7 @@ export interface NetraDatabase {
   badges: Badge[];
   employeeBadges: { employeeId: string; badgeId: string; awardedAt: string }[];
   recognitions: EmployeeRecognition[];
+  socialPosts?: SocialPost[];
   channels: ConnectChannel[];
   messages: ConnectMessage[];
   meetings: Meeting[];

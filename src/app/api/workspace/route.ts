@@ -64,6 +64,7 @@ export async function GET() {
     badges: db.badges,
     employeeBadges: db.employeeBadges,
     recognitions: db.recognitions,
+    socialPosts: db.socialPosts || [],
     channels: visibleChannels,
     messages: db.messages.filter((m) => visibleChannelIds.has(m.channelId)),
     meetings: db.meetings,

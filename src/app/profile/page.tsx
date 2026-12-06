@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, Briefcase, Mail, MapPin, Save, Shield, User } from "lucide-react";
+import { Award, Briefcase, Camera, Mail, MapPin, Save, Shield, User } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import {
   PageTransition,
@@ -18,18 +18,63 @@ export default function ProfilePage() {
 
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState("");
+  const [headline, setHeadline] = useState("");
   const [workLocation, setWorkLocation] = useState("");
   const [bio, setBio] = useState("");
   const [skillsText, setSkillsText] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [saving, setSaving] = useState(false);
 
   function startEdit() {
     if (!data) return;
     setFullName(data.user.fullName);
+    setHeadline(data.user.headline || "");
     setWorkLocation(data.user.workLocation);
     setBio(data.user.bio);
     setSkillsText(data.user.skills.join(", "));
+    setAvatarUrl(data.user.avatarUrl || "");
     setEditing(true);
+  }
+
+  function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      notify("Please select an image file (PNG, JPG, WebP).", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const maxDim = 360;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL("image/jpeg", 0.84);
+        setAvatarUrl(compressed);
+        const res = await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatarUrl: compressed }),
+        });
+        if (res.ok) {
+          await reload();
+          await refreshSession();
+          notify("Profile photo updated!", "success");
+        } else {
+          notify("Unable to save profile photo.", "error");
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
   }
 
   async function saveProfile(e: React.FormEvent) {
@@ -43,7 +88,14 @@ export default function ProfilePage() {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, workLocation, bio, skills }),
+        body: JSON.stringify({
+          fullName,
+          headline,
+          workLocation,
+          bio,
+          skills,
+          avatarUrl: avatarUrl || undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -67,14 +119,29 @@ export default function ProfilePage() {
         <PageTransition className="space-y-5">
           <SpotlightCard className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#1D1D1F] border border-[#BFC2C7]/25 flex items-center justify-center font-display text-2xl font-bold text-white">
-                {data.user.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-              </div>
+              <label className="relative group cursor-pointer shrink-0" title="Upload profile photo">
+                {data.user.avatarUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={data.user.avatarUrl}
+                    alt={data.user.fullName}
+                    className="w-20 h-20 rounded-2xl object-cover border border-[#BFC2C7]/35"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-2xl bg-[#1D1D1F] border border-[#BFC2C7]/25 flex items-center justify-center font-display text-2xl font-bold text-white">
+                    {data.user.fullName.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#D7193F] text-white flex items-center justify-center shadow-lg border-2 border-[#090909] group-hover:scale-110 transition-transform">
+                  <Camera className="w-3.5 h-3.5" />
+                </span>
+                <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              </label>
               <div>
                 <div className="font-mono text-[11px] text-[#929292]">{data.user.employeeCode}</div>
                 <h1 className="font-display text-2xl font-bold text-white">{data.user.fullName}</h1>
                 <p className="text-[13px] text-[#BFC2C7]">
-                  {data.user.designationTitle} · {data.user.departmentName || "NETRA-AI"}
+                  {data.user.headline || `${data.user.designationTitle || "Member"} · ${data.user.departmentName || "NETRA-AI"}`}
                 </p>
               </div>
             </div>
@@ -116,6 +183,15 @@ export default function ProfilePage() {
                       value={workLocation}
                       onChange={(e) => setWorkLocation(e.target.value)}
                       placeholder="HQ / Remote / City"
+                      className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-[10.5px] font-mono text-[#929292] mb-1">LinkedIn Headline</label>
+                    <input
+                      value={headline}
+                      onChange={(e) => setHeadline(e.target.value)}
+                      placeholder="e.g. Founding Security Engineer @ NETRA-AI | AI & Zero-Trust Systems"
                       className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
                     />
                   </div>

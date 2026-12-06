@@ -33,6 +33,7 @@ import {
   Reimbursement,
   ResearchProject,
   Role,
+  SocialPost,
   Subscription,
   Task,
   Team,
@@ -65,6 +66,7 @@ export interface WorkspaceSnapshot {
   badges: Badge[];
   employeeBadges: { employeeId: string; badgeId: string; awardedAt: string }[];
   recognitions: EmployeeRecognition[];
+  socialPosts: SocialPost[];
   channels: ConnectChannel[];
   messages: ConnectMessage[];
   meetings: Meeting[];

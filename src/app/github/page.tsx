@@ -152,10 +152,30 @@ export default function GitHubHubPage() {
 
           {showConnectForm && (
             <SpotlightCard className="p-5 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display font-semibold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#BFC2C7]" /> Connect Repository via GitHub Link
+                  <ShieldCheck className="w-4 h-4 text-[#BFC2C7]" /> Connect Repository via GitHub Link (2 Easy Steps)
                 </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepoName("https://github.com/netraai2026/netra-ai");
+                      setBranch("main");
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#1C1C24] border border-[#BFC2C7]/25 text-[11px] font-mono text-white hover:bg-[#252530]"
+                  >
+                    1-Click Fill: netraai2026/netra-ai
+                  </button>
+                  <a
+                    href="https://github.com/settings/tokens/new?scopes=repo&description=NETRA-AI"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-[#D7193F]/20 border border-[#D7193F]/45 text-[11px] font-mono text-[#FF8A9E] hover:bg-[#D7193F] hover:text-white transition-colors"
+                  >
+                    Generate GitHub Token ↗
+                  </a>
+                </div>
               </div>
               <form onSubmit={triggerSync} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                 <input

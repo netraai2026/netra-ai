@@ -23,6 +23,7 @@ export async function GET() {
     badges: db.badges,
     employeeBadges: db.employeeBadges,
     recognitions: db.recognitions,
+    socialPosts: db.socialPosts || [],
     assets: db.assets,
     subscriptions: db.subscriptions,
     okrs: db.okrs,
@@ -300,6 +301,99 @@ export async function POST(req: NextRequest) {
     });
     if (!proj) return NextResponse.json({ error: "Research project not found." }, { status: 404 });
     return NextResponse.json({ researchProject: proj, githubSync });
+  }
+
+  if (domain === "social_post") {
+    const postBody = String(body.body || "").trim();
+    const title = body.title ? String(body.title).trim() : undefined;
+    const postType = (String(body.postType || "update") as
+      | "update"
+      | "meeting_video"
+      | "interview_video"
+      | "milestone"
+      | "article");
+    const videoUrl = body.videoUrl ? String(body.videoUrl).trim() : undefined;
+    const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : undefined;
+    const tags = Array.isArray(body.tags) ? body.tags.map(String).filter(Boolean) : [];
+    if (!postBody && !videoUrl && !imageUrl) {
+      return NextResponse.json({ error: "Post content, video, or image is required." }, { status: 400 });
+    }
+    const post = await mutateDb((db) => {
+      if (!db.socialPosts) db.socialPosts = [];
+      const created = {
+        id: `sp-${crypto.randomUUID().slice(0, 8)}`,
+        authorId: auth.user.id,
+        postType,
+        title,
+        body: postBody,
+        videoUrl,
+        imageUrl,
+        tags,
+        likes: [],
+        celebrates: [],
+        comments: [],
+        createdAt: new Date().toISOString(),
+      };
+      db.socialPosts.unshift(created);
+      return created;
+    });
+    return NextResponse.json({ post }, { status: 201 });
+  }
+
+  if (domain === "social_react") {
+    const postId = String(body.postId || "");
+    const reaction = body.reaction === "celebrates" ? "celebrates" : "likes";
+    const post = await mutateDb((db) => {
+      const p = (db.socialPosts || []).find((x) => x.id === postId);
+      if (!p) return null;
+      const list = p[reaction];
+      if (list.includes(auth.user.id)) {
+        p[reaction] = list.filter((id) => id !== auth.user.id);
+      } else {
+        p[reaction] = [...list, auth.user.id];
+      }
+      return p;
+    });
+    if (!post) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    return NextResponse.json({ post });
+  }
+
+  if (domain === "social_comment") {
+    const postId = String(body.postId || "");
+    const commentBody = String(body.body || "").trim();
+    if (!postId || !commentBody) {
+      return NextResponse.json({ error: "Post and comment required." }, { status: 400 });
+    }
+    const post = await mutateDb((db) => {
+      const p = (db.socialPosts || []).find((x) => x.id === postId);
+      if (!p) return null;
+      p.comments.push({
+        id: `spc-${crypto.randomUUID().slice(0, 6)}`,
+        authorId: auth.user.id,
+        body: commentBody,
+        createdAt: new Date().toISOString(),
+      });
+      return p;
+    });
+    if (!post) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    return NextResponse.json({ post });
+  }
+
+  if (domain === "social_delete") {
+    const postId = String(body.postId || "");
+    const deleted = await mutateDb((db) => {
+      if (!db.socialPosts) return false;
+      const idx = db.socialPosts.findIndex((x) => x.id === postId);
+      if (idx === -1) return false;
+      const target = db.socialPosts[idx];
+      if (target.authorId !== auth.user.id && !auth.user.isSuperAdmin && !auth.user.isAdminAccount) {
+        return false;
+      }
+      db.socialPosts.splice(idx, 1);
+      return true;
+    });
+    if (!deleted) return NextResponse.json({ error: "Unable to delete post." }, { status: 403 });
+    return NextResponse.json({ ok: true });
   }
 
   // 4. Academy & Knowledge

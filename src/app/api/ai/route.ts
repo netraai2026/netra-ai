@@ -288,50 +288,106 @@ export async function POST(req: NextRequest) {
   }
 
   if (!assistantReply) {
-    // Built-in permission-scoped NETRA Intelligence Engine (no external API key required)
+    // Powerful built-in permission-scoped NETRA Intelligence Engine
     const lines: string[] = [];
     const isGreeting = /^(hi|hello|hey|hii|yo|namaste|good morning|good evening)\b/i.test(prompt);
+    const isHowAreYou = /how (are|r) (you|u)|how's it going|what's up|wassup/i.test(lower);
+    const isHelp = /what can you do|help|capabilities|commands/i.test(lower);
 
-    if (isGreeting) {
+    if (parsed.data.uploadedDocumentText) {
+      const text = parsed.data.uploadedDocumentText.trim();
+      const words = text.split(/\s+/).length;
+      const lineCount = text.split(/\r?\n/).length;
+      const preview = text.slice(0, 480);
       lines.push(
-        `Hello ${auth.user.fullName}! I am NETRA Intelligence, your built-in company copilot.`
+        `Document Analysis — "${parsed.data.uploadedDocumentName || "uploaded-document"}" (${words} words, ${lineCount} lines):`
+      );
+      lines.push(preview + (text.length > 480 ? "..." : ""));
+      lines.push("", "Note: Analysed strictly under untrusted-document prompt-injection isolation.");
+    } else if (isHowAreYou) {
+      lines.push(
+        `I'm running at full speed, ${auth.user.fullName}! Here is your live workspace pulse:`
       );
       lines.push(
-        `• Active Projects: ${contextSummary.projects.length}  |  Tasks: ${contextSummary.totalVisibleTasks}  |  Overdue: ${contextSummary.overdueTaskKeys.length}`
+        `• Projects: ${contextSummary.projects.length} active  |  Tasks: ${contextSummary.totalVisibleTasks} (${contextSummary.overdueTaskKeys.length} overdue)`
+      );
+      if (contextSummary.finance) {
+        lines.push(
+          `• Finance (INR): Budgets ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")} · Paid ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")}`
+        );
+      }
+      lines.push(`Ask me anything about projects, tasks, finance, team, GitHub, research, or courses!`);
+    } else if (isGreeting || isHelp) {
+      lines.push(
+        `Hello ${auth.user.fullName}! I am NETRA Intelligence, your high-speed company copilot.`
       );
       lines.push(
-        `Ask me about projects, tasks, blockers, team members, finance (₹ INR), SOPs, or say "Create task: <title>".`
+        `I can give you instant, RBAC-scoped answers on:`
       );
-    } else if (lower.includes("finance") || lower.includes("budget") || lower.includes("expense") || lower.includes("rupee") || lower.includes("inr")) {
+      lines.push(`• "Give me an executive briefing" — full company status across projects, tasks & finance`);
+      lines.push(`• "Show overdue tasks and blockers" — live project progress & bottlenecks`);
+      lines.push(`• "Show finance and invoices in INR" — budgets, funds, expenses & unpaid invoices`);
+      lines.push(`• "Show research, submissions, and GitHub status" — latest deliverables & repo sync`);
+      lines.push(`• "Create task: <title>" — draft a new task with one-click confirmation`);
+    } else if (lower.includes("briefing") || lower.includes("summary") || lower.includes("standup") || lower.includes("overview") || lower.includes("how are we")) {
+      lines.push(`Executive Workspace Briefing for ${auth.user.fullName}:`);
+      lines.push(`• Team: ${db.employees.filter((e) => e.accountStatus === "active").length} active members across ${db.departments.length} departments`);
+      lines.push(`• Projects & Tasks: ${contextSummary.projects.length} visible projects, ${contextSummary.totalVisibleTasks} tasks (${contextSummary.overdueTaskKeys.length} overdue)`);
+      lines.push(`• Submissions & Daily Logs: ${db.submissions.length} work submissions, ${db.dailyReports.length} daily progress logs`);
+      lines.push(`• Research & Academy: ${db.researchProjects.length} research initiatives, ${db.courses.length} Academy courses`);
+      if (contextSummary.finance) {
+        lines.push(
+          `• Finance (INR): ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")} approved budgets · ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")} paid · ₹${contextSummary.finance.pendingExpenses.toLocaleString("en-IN")} pending expenses`
+        );
+      }
+    } else if (lower.includes("finance") || lower.includes("budget") || lower.includes("expense") || lower.includes("invoice") || lower.includes("fund") || lower.includes("rupee") || lower.includes("inr")) {
       if (!contextSummary.finance) {
         lines.push("Access denied: Your current role does not hold `finance:view` permission to view financial ledgers.");
       } else {
-        lines.push(
-          `Finance Summary (INR): Approved Budgets ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")} · Pending Expenses ₹${contextSummary.finance.pendingExpenses.toLocaleString("en-IN")} · Actual Paid Outflows ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")}.`
-        );
+        const totalFunds = db.funds.reduce((s, f) => s + f.amount, 0);
+        const unpaidInvoices = db.invoices.filter((i) => i.paymentStatus !== "paid");
+        const unpaidTotal = unpaidInvoices.reduce((s, i) => s + i.totalAmount, 0);
+        lines.push(`Finance Intelligence (INR / ₹):`);
+        lines.push(`• Incoming Funds: ₹${totalFunds.toLocaleString("en-IN")} (${db.funds.length} tranches)`);
+        lines.push(`• Approved Budgets: ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")}`);
+        lines.push(`• Actual Paid Outflows: ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")}`);
+        lines.push(`• Pending Expenses: ₹${contextSummary.finance.pendingExpenses.toLocaleString("en-IN")}`);
+        lines.push(`• Open Invoices: ${unpaidInvoices.length} (₹${unpaidTotal.toLocaleString("en-IN")} receivable)`);
       }
-    } else if (lower.includes("team") || lower.includes("employee") || lower.includes("member") || lower.includes("who")) {
-      lines.push(`Active Team Members (${db.employees.length}):`);
-      db.employees.slice(0, 8).forEach((e) => {
+    } else if (lower.includes("team") || lower.includes("employee") || lower.includes("member") || lower.includes("who") || lower.includes("directory")) {
+      lines.push(`NETRA-AI Team Directory (${db.employees.length} members):`);
+      db.employees.slice(0, 12).forEach((e) => {
         lines.push(`• ${e.fullName} — ${e.email} (${e.accountStatus})`);
       });
-    } else if (lower.includes("overdue") || lower.includes("task") || lower.includes("blocker") || lower.includes("project")) {
+    } else if (lower.includes("research") || lower.includes("github") || lower.includes("submission") || lower.includes("commit") || lower.includes("repo")) {
+      const repo = db.githubRepos[0];
+      lines.push(`Engineering, Research & GitHub Status:`);
+      lines.push(`• Connected GitHub Repo: ${repo ? `${repo.fullName} (${repo.defaultBranch})` : "Not connected yet — connect via /github"}`);
+      lines.push(`• Research Initiatives: ${db.researchProjects.length} active projects`);
+      db.researchProjects.slice(0, 3).forEach((rp) => {
+        lines.push(`  - [${rp.code}] ${rp.title} (${rp.progressPct}% · ${rp.findings.length} findings)`);
+      });
+      lines.push(`• Recent Work Submissions: ${db.submissions.length} total`);
+    } else if (lower.includes("meeting") || lower.includes("course") || lower.includes("academy") || lower.includes("youtube") || lower.includes("learn")) {
+      lines.push(`Meetings & NETRA Academy:`);
+      lines.push(`• Scheduled Meetings: ${db.meetings.length}`);
+      db.meetings.slice(0, 3).forEach((m) => {
+        lines.push(`  - ${m.title} (${m.status})`);
+      });
+      lines.push(`• Academy Courses & Playlists: ${db.courses.length}`);
+      db.courses.slice(0, 4).forEach((c) => {
+        lines.push(`  - [${c.departmentTrack || c.track}] ${c.title}${c.youtubeUrl ? " (YouTube)" : ""}`);
+      });
+    } else if (lower.includes("overdue") || lower.includes("task") || lower.includes("blocker") || lower.includes("project") || lower.includes("sprint")) {
       lines.push(
         `Projects (${contextSummary.projects.length}) & Tasks (${contextSummary.totalVisibleTasks} visible · ${contextSummary.overdueTaskKeys.length} overdue):`
       );
-      contextSummary.projects.slice(0, 5).forEach((p) => {
+      contextSummary.projects.slice(0, 6).forEach((p) => {
         lines.push(`• [${p.code}] ${p.name} — ${p.progressPct}% (${p.status})${p.blockers ? ` | Blocker: ${p.blockers}` : ""}`);
       });
       if (contextSummary.overdueTaskKeys.length) {
         lines.push(`Overdue Tasks: ${contextSummary.overdueTaskKeys.join(", ")}`);
       }
-    } else if (parsed.data.uploadedDocumentText) {
-      const words = parsed.data.uploadedDocumentText.trim().split(/\s+/).length;
-      const preview = parsed.data.uploadedDocumentText.trim().slice(0, 380);
-      lines.push(
-        `Analysed "${parsed.data.uploadedDocumentName || "uploaded document"}" (${words} words) safely under prompt-injection isolation:`
-      );
-      lines.push(preview + (parsed.data.uploadedDocumentText.length > 380 ? "..." : ""));
     } else if (contextSummary.knowledgeExcerpts.length > 0) {
       lines.push(
         `Matching Knowledge Centre Documents (${contextSummary.knowledgeExcerpts.length}):`
@@ -341,10 +397,18 @@ export async function POST(req: NextRequest) {
       });
     } else {
       lines.push(
-        `NETRA Workspace Status for ${auth.user.fullName}: ${contextSummary.projects.length} projects, ${contextSummary.totalVisibleTasks} tasks, and ${db.employees.length} team members.`
+        `NETRA Intelligence Snapshot for ${auth.user.fullName}:`
       );
       lines.push(
-        `Try asking: "Show projects and overdue tasks", "Show finance summary", "List team members", or "Create task: <title>".`
+        `• Projects: ${contextSummary.projects.length}  |  Tasks: ${contextSummary.totalVisibleTasks} (${contextSummary.overdueTaskKeys.length} overdue)  |  Team: ${db.employees.length}`
+      );
+      if (contextSummary.finance) {
+        lines.push(
+          `• Finance (INR): ₹${contextSummary.finance.approvedBudgets.toLocaleString("en-IN")} budgets · ₹${contextSummary.finance.paidOutflows.toLocaleString("en-IN")} paid`
+        );
+      }
+      lines.push(
+        `Try asking: "Give me an executive briefing", "Show finance summary", "Show research & GitHub status", "Show Academy courses", or "Create task: <title>".`
       );
     }
 

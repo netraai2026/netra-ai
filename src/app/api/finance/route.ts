@@ -492,14 +492,34 @@ export async function DELETE(req: NextRequest) {
   const auth = await requirePermission("finance", "manage");
   if (!auth.ok) return auth.response;
 
+  const kind = req.nextUrl.searchParams.get("kind") || "fund";
   const queryId = req.nextUrl.searchParams.get("id");
-  const body = queryId ? {} : ((await req.json().catch(() => ({}))) as { id?: string });
+  const body = queryId ? {} : ((await req.json().catch(() => ({}))) as { id?: string; kind?: string });
   const id = (queryId || body.id || "").trim();
+  const targetKind = body.kind || kind;
   if (!id) {
-    return NextResponse.json({ error: "Fund id is required." }, { status: 400 });
+    return NextResponse.json({ error: "Record id is required." }, { status: 400 });
   }
 
   const res = await mutateDb((db) => {
+    if (targetKind === "invoice") {
+      const idx = db.invoices.findIndex((inv) => inv.id === id);
+      if (idx === -1) {
+        return { ok: false as const, status: 404, error: "Invoice not found." };
+      }
+      const [removed] = db.invoices.splice(idx, 1);
+      appendAuditLog(db, {
+        actorId: auth.user.id,
+        actorEmail: auth.user.email,
+        action: "INVOICE_DELETED",
+        module: "finance",
+        resourceId: removed.id,
+        severity: "warning",
+        metadata: { invoiceNumber: removed.invoiceNumber, totalAmount: removed.totalAmount },
+      });
+      return { ok: true as const, id: removed.id };
+    }
+
     const idx = db.funds.findIndex((f) => f.id === id);
     if (idx === -1) {
       return { ok: false as const, status: 404, error: "Fund record not found." };
@@ -514,9 +534,9 @@ export async function DELETE(req: NextRequest) {
       severity: "warning",
       metadata: { title: removed.title, amount: removed.amount },
     });
-    return { ok: true as const, removed };
+    return { ok: true as const, id: removed.id };
   });
 
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
-  return NextResponse.json({ ok: true, id: res.removed.id });
+  return NextResponse.json({ ok: true, id: res.id });
 }

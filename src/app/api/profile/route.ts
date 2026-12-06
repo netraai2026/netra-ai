@@ -5,10 +5,11 @@ import { mutateDb } from "@/lib/server/store";
 
 const profileSchema = z.object({
   fullName: z.string().min(2).max(120).optional(),
-  bio: z.string().max(1000).optional(),
+  headline: z.string().max(180).optional(),
+  bio: z.string().max(1500).optional(),
   workLocation: z.string().max(120).optional(),
   skills: z.array(z.string().min(1)).max(30).optional(),
-  avatarUrl: z.string().max(500).optional(),
+  avatarUrl: z.string().max(2_000_000).optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -26,6 +27,7 @@ export async function PATCH(req: NextRequest) {
     if (!emp) return null;
 
     if (parsed.data.fullName !== undefined) emp.fullName = parsed.data.fullName.trim();
+    if (parsed.data.headline !== undefined) emp.headline = parsed.data.headline.trim();
     if (parsed.data.bio !== undefined) emp.bio = parsed.data.bio.trim();
     if (parsed.data.workLocation !== undefined) emp.workLocation = parsed.data.workLocation.trim();
     if (parsed.data.skills !== undefined) emp.skills = parsed.data.skills;

@@ -246,7 +246,7 @@ export default function FinanceCentrePage() {
 
   async function deleteFund(id: string, title: string) {
     if (!window.confirm(`Delete incoming fund "${title}"?`)) return;
-    const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/finance?kind=fund&id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     const json = await res.json();
@@ -255,6 +255,20 @@ export default function FinanceCentrePage() {
       return;
     }
     notify("Incoming fund deleted.", "success");
+    await reload();
+  }
+
+  async function deleteInvoice(id: string, invoiceNumber: string) {
+    if (!window.confirm(`Delete invoice "${invoiceNumber}"?`)) return;
+    const res = await fetch(`/api/finance?kind=invoice&id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(json.error || "Unable to delete invoice.", "error");
+      return;
+    }
+    notify(`Invoice ${invoiceNumber} deleted.`, "success");
     await reload();
   }
 
@@ -773,6 +787,14 @@ export default function FinanceCentrePage() {
                               Record Payment
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => deleteInvoice(inv.id, inv.invoiceNumber)}
+                            title="Delete invoice"
+                            className="p-1.5 rounded-lg bg-[#260D14] border border-[#D7193F]/40 text-[#FF8A9E] hover:bg-[#38121D]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
                     ))}

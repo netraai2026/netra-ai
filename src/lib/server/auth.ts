@@ -39,6 +39,7 @@ export function toPublicUser(db: NetraDatabase, emp: EmployeeProfile): PublicUse
     employeeCode: emp.employeeCode,
     email: emp.email,
     fullName: emp.fullName,
+    headline: emp.headline,
     avatarUrl: emp.avatarUrl,
     departmentId: emp.departmentId,
     departmentName: dept?.name,
