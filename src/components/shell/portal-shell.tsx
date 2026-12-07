@@ -441,6 +441,14 @@ export function PortalShell({
               </Link>
             )}
 
+            <Link
+              href="/reports"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#171717] hover:bg-[#1D1D1F] border border-[#BFC2C7]/20 text-[11.5px] text-[#BFC2C7] hover:text-white transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#D7193F]" />
+              <span>Reports</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setCopilotOpen((v) => !v)}

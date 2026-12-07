@@ -88,6 +88,17 @@ export default function CorporateReportsPage() {
     void loadReportsData();
   }, [loadReportsData]);
 
+  const availableDays = useMemo(() => {
+    const days = new Set<number>();
+    submissions.forEach((s) => {
+      if (s.dayNumber) days.add(s.dayNumber);
+    });
+    dailyReports.forEach((d) => {
+      if (d.dayNumber) days.add(d.dayNumber);
+    });
+    return Array.from(days).sort((a, b) => a - b);
+  }, [submissions, dailyReports]);
+
   const filteredLibrary = useMemo(() => {
     const q = libSearch.trim().toLowerCase();
     if (!q) return reports;
@@ -345,6 +356,48 @@ export default function CorporateReportsPage() {
                       </button>
                     ))}
                   </div>
+
+                  {availableDays.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[10.5px] font-mono uppercase text-[#929292] mr-1">
+                        Timeline Days:
+                      </span>
+                      {availableDays.map((d) => {
+                        const isSelected =
+                          (dayFrom && Number(dayFrom) <= d && (!dayTo || Number(dayTo) >= d)) ||
+                          Number(dayTo) === d;
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => {
+                              setDayFrom("1");
+                              setDayTo(String(d));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-mono text-[11px] border transition-colors ${
+                              isSelected
+                                ? "bg-[#D7193F] border-[#D7193F] text-white font-semibold"
+                                : "bg-[#121216] border-[#BFC2C7]/20 text-[#BFC2C7] hover:text-white"
+                            }`}
+                          >
+                            Until Day {String(d).padStart(2, "0")}
+                          </button>
+                        );
+                      })}
+                      {(dayFrom || dayTo) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDayFrom("");
+                            setDayTo("");
+                          }}
+                          className="px-2 py-1 text-[11px] font-mono text-[#929292] hover:text-white"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5 pt-2 border-t border-[#BFC2C7]/10">
                     <input

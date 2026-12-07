@@ -156,20 +156,20 @@ export default function CommandCentrePage() {
         </div>
       ) : (
         <PageTransition className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl nexus-grid bg-[#0B0B0F]/90 border border-[#BFC2C7]/15 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-[#929292]">
-                NETRA-AI DIGITAL HEADQUARTERS · LIVE TELEMETRY
+              <div className="text-[10px] font-mono tracking-[0.22em] uppercase text-[#FF7A93]">
+                NETRA NEXUS · INTELLIGENCE IN MOTION · LIVE TELEMETRY
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
-                Company Command Centre
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
+                Command Centre
               </h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                className="bg-[#171717] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[12.5px] text-white focus:outline-none"
+                className="bg-[#141418] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[12.5px] text-white focus:outline-none"
               >
                 <option value="all">All Departments</option>
                 {data.departments.map((d) => (
@@ -179,8 +179,14 @@ export default function CommandCentrePage() {
                 ))}
               </select>
               <Link
+                href="/reports"
+                className="px-3.5 py-2 rounded-xl bg-[#141418] border border-[#BFC2C7]/20 text-[12.5px] text-white hover:border-white transition-colors"
+              >
+                Report Studio →
+              </Link>
+              <Link
                 href="/intelligence"
-                className="px-3.5 py-2 rounded-xl bg-[#171717] border border-[#D7193F]/40 text-[12.5px] text-white hover:bg-[#221216] transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-[12.5px] font-semibold text-white transition-colors"
               >
                 Security Topology →
               </Link>
