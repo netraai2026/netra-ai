@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { TrendingUp, Plus, Upload, GitBranch } from "lucide-react";
+import Link from "next/link";
+import { TrendingUp, Plus, Upload, GitBranch, Sparkles } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -15,6 +16,7 @@ export default function DailyProgressPage() {
   const [plannedNext, setPlannedNext] = useState("");
   const [blockers, setBlockers] = useState("");
   const [confidence, setConfidence] = useState(5);
+  const [dayNumber, setDayNumber] = useState("");
   const [uploadedFile, setUploadedFile] = useState<{
     fileName: string;
     base64Content: string;
@@ -56,6 +58,7 @@ export default function DailyProgressPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           kind: "daily_report",
+          dayNumber: dayNumber ? Number(dayNumber) : undefined,
           accomplishments,
           plannedNext,
           blockers: blockers || "None",
@@ -71,6 +74,7 @@ export default function DailyProgressPage() {
       setAccomplishments("");
       setPlannedNext("");
       setBlockers("");
+      setDayNumber("");
       setUploadedFile(null);
       if (json.githubSync?.committed) {
         notify(`Daily log & file committed to GitHub (${json.githubSync.repoFullName}).`, "success");
@@ -91,13 +95,21 @@ export default function DailyProgressPage() {
         <SkeletonBlock className="h-96" />
       ) : (
         <PageTransition className="space-y-5">
-          <div>
-            <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-[#929292]">
-              DAILY CADENCE & ACCOUNTABILITY
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-[#929292]">
+                DAILY CADENCE & ACCOUNTABILITY
+              </div>
+              <h1 className="font-display text-2xl font-bold text-white mt-0.5">
+                Daily Progress Logs
+              </h1>
             </div>
-            <h1 className="font-display text-2xl font-bold text-white mt-0.5">
-              Daily Progress Logs
-            </h1>
+            <Link
+              href="/reports"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#17171C] border border-[#BFC2C7]/25 hover:border-white text-white font-display font-semibold text-[12.5px]"
+            >
+              <Sparkles className="w-4 h-4 text-[#D7193F]" /> AI Corporate Report Generator
+            </Link>
           </div>
 
           <SpotlightCard className="p-5">
@@ -113,7 +125,16 @@ export default function DailyProgressPage() {
                 placeholder="Completed work & key deliverables today..."
                 className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl p-3 text-[13px] text-white"
               />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={dayNumber}
+                  onChange={(e) => setDayNumber(e.target.value)}
+                  placeholder="Day # (e.g. 1, 2)"
+                  className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
+                />
                 <input
                   value={plannedNext}
                   onChange={(e) => setPlannedNext(e.target.value)}
@@ -168,6 +189,7 @@ export default function DailyProgressPage() {
                       {emp?.fullName || "Employee"}
                     </span>
                     <span className="font-mono text-[#929292]">
+                      {r.dayNumber ? `DAY ${String(r.dayNumber).padStart(2, "0")} · ` : ""}
                       {r.reportDate} · Confidence {r.confidence}/5
                     </span>
                   </div>

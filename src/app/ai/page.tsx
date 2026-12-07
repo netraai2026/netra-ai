@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   FileUp,
@@ -250,14 +251,22 @@ export default function NetraAiWorkspacePage() {
                 </span>
               </div>
             </div>
-            <StatusBadge
-              label={
-                providerStatus?.configured
-                  ? `NETRA AI · ${providerStatus.provider.toUpperCase()}`
-                  : "NETRA INTELLIGENCE ACTIVE"
-              }
-              tone="success"
-            />
+            <div className="flex items-center gap-2">
+              <Link
+                href="/reports"
+                className="px-3 py-1 rounded-lg bg-[#1C1C24] border border-[#BFC2C7]/20 hover:border-white text-[11.5px] font-medium text-white"
+              >
+                AI Corporate Report Generator
+              </Link>
+              <StatusBadge
+                label={
+                  providerStatus?.configured
+                    ? `NETRA AI · ${providerStatus.provider.toUpperCase()}`
+                    : "NETRA INTELLIGENCE ACTIVE"
+                }
+                tone="success"
+              />
+            </div>
           </div>
 
           {/* Scrollable Messages Viewport */}

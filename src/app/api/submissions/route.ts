@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { appendAuditLog, requirePermission, requireUser, userHasPermission } from "@/lib/server/auth";
+import { extractKeyFacts, extractTextFromBase64File, inferDayNumber } from "@/lib/server/doc-intelligence";
 import { commitFileToConnectedGitHub } from "@/lib/server/github-sync";
 import { mutateDb, readDb } from "@/lib/server/store";
 
@@ -21,6 +22,7 @@ const submissionSchema = z.object({
   ]),
   projectId: z.string().nullable().optional(),
   departmentId: z.string().nullable().optional(),
+  dayNumber: z.number().int().min(1).max(999).optional(),
   githubReference: z.string().optional(),
   attachmentNames: z.array(z.string()).optional(),
   uploadedFile: z
@@ -35,6 +37,7 @@ const submissionSchema = z.object({
 
 const dailyReportSchema = z.object({
   kind: z.literal("daily_report"),
+  dayNumber: z.number().int().min(1).max(999).optional(),
   accomplishments: z.string().min(3),
   plannedNext: z.string().optional(),
   blockers: z.string().optional(),
@@ -116,17 +119,38 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const extractedDocText = parsed.data.uploadedFile
+      ? extractTextFromBase64File(
+          parsed.data.uploadedFile.fileName,
+          parsed.data.uploadedFile.base64Content
+        )
+      : "";
+    const combinedText = [
+      parsed.data.accomplishments.trim(),
+      parsed.data.plannedNext?.trim() || "",
+      extractedDocText,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const keyFacts = extractKeyFacts(combinedText, parsed.data.accomplishments.trim());
+
     const report = await mutateDb((db) => {
       const now = new Date().toISOString();
+      const dayNumber =
+        parsed.data.dayNumber ??
+        inferDayNumber(parsed.data.accomplishments, db.dailyReports.length);
       const dr = {
         id: `dr-${crypto.randomUUID().slice(0, 8)}`,
         employeeId: auth.user.id,
         reportDate: now.slice(0, 10),
+        dayNumber,
         accomplishments: parsed.data.accomplishments.trim(),
         plannedNext: parsed.data.plannedNext?.trim() || "",
         blockers: parsed.data.blockers?.trim() || "None",
         confidence: parsed.data.confidence ?? 4,
         attachmentName: parsed.data.uploadedFile?.fileName,
+        extractedText: extractedDocText || undefined,
+        keyFacts,
         githubReference: githubSync?.fileUrl,
         createdAt: now,
       };
@@ -185,8 +209,22 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const extractedDocText = parsed.data.uploadedFile
+    ? extractTextFromBase64File(
+        parsed.data.uploadedFile.fileName,
+        parsed.data.uploadedFile.base64Content
+      )
+    : "";
+  const combinedSubText = [parsed.data.title.trim(), parsed.data.description.trim(), extractedDocText]
+    .filter(Boolean)
+    .join("\n\n");
+  const subKeyFacts = extractKeyFacts(combinedSubText, parsed.data.title.trim());
+
   const submission = await mutateDb((db) => {
     const now = new Date().toISOString();
+    const dayNumber =
+      parsed.data.dayNumber ??
+      inferDayNumber(`${parsed.data.title} ${parsed.data.description}`, db.submissions.length);
     const extraAttachment = parsed.data.uploadedFile
       ? [
           {
@@ -208,6 +246,9 @@ export async function POST(req: NextRequest) {
       projectId: parsed.data.projectId ?? null,
       departmentId: parsed.data.departmentId ?? auth.user.departmentId,
       submissionDate: now.slice(0, 10),
+      dayNumber,
+      extractedText: extractedDocText || undefined,
+      keyFacts: subKeyFacts,
       attachments: [
         ...extraAttachment,
         ...(parsed.data.attachmentNames || []).map((name) => ({

@@ -133,3 +133,142 @@ export async function commitFileToConnectedGitHub(params: {
     };
   }
 }
+
+export interface GitHubActivitySnapshot {
+  connected: boolean;
+  repoFullName: string | null;
+  branch: string;
+  commits: { sha: string; message: string; author: string; date: string; url?: string }[];
+  pullRequests: { number: number; title: string; state: string; mergedAt?: string | null; url?: string }[];
+  changedFiles: string[];
+  syncLogEvents: string[];
+  note: string;
+}
+
+export async function fetchConnectedGitHubActivity(): Promise<GitHubActivitySnapshot> {
+  const db = readDb();
+  const repo = db.githubRepos[0];
+  const token =
+    process.env.GITHUB_TOKEN?.trim() ||
+    (db.portalConfig as unknown as { githubTokenSecret?: string }).githubTokenSecret?.trim() ||
+    "";
+
+  const syncLogEvents = db.githubSyncLogs
+    .slice(0, 8)
+    .map((l) => `[${l.createdAt.slice(0, 10)}] ${l.eventType}: ${l.details}`);
+
+  if (!repo || !token) {
+    return {
+      connected: Boolean(repo),
+      repoFullName: repo?.fullName || null,
+      branch: repo?.defaultBranch || "main",
+      commits: [],
+      pullRequests: (repo?.pullRequests || []).map((p) => ({
+        number: p.number,
+        title: p.title,
+        state: p.state,
+      })),
+      changedFiles: [],
+      syncLogEvents,
+      note: repo
+        ? `Connected repo ${repo.fullName} metadata available (live API token not set).`
+        : "No GitHub repository connected.",
+    };
+  }
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "NETRA-AI-Enterprise-OS",
+  };
+
+  const commits: GitHubActivitySnapshot["commits"] = [];
+  const pullRequests: GitHubActivitySnapshot["pullRequests"] = [];
+  const changedFiles = new Set<string>();
+
+  try {
+    const [commitsRes, prsRes] = await Promise.all([
+      fetch(
+        `https://api.github.com/repos/${repo.fullName}/commits?sha=${encodeURIComponent(repo.defaultBranch || "main")}&per_page=12`,
+        { headers, signal: AbortSignal.timeout(4000) }
+      ),
+      fetch(
+        `https://api.github.com/repos/${repo.fullName}/pulls?state=all&per_page=10`,
+        { headers, signal: AbortSignal.timeout(4000) }
+      ),
+    ]);
+
+    if (commitsRes.ok) {
+      const cJson = (await commitsRes.json()) as {
+        sha: string;
+        html_url?: string;
+        commit?: { message?: string; author?: { name?: string; date?: string } };
+      }[];
+      for (const c of cJson) {
+        commits.push({
+          sha: c.sha.slice(0, 7),
+          message: (c.commit?.message || "").split("\n")[0],
+          author: c.commit?.author?.name || "Contributor",
+          date: c.commit?.author?.date?.slice(0, 10) || "",
+          url: c.html_url,
+        });
+      }
+
+      for (const c of cJson.slice(0, 3)) {
+        try {
+          const detailRes = await fetch(
+            `https://api.github.com/repos/${repo.fullName}/commits/${c.sha}`,
+            { headers, signal: AbortSignal.timeout(2500) }
+          );
+          if (detailRes.ok) {
+            const detail = (await detailRes.json()) as { files?: { filename: string }[] };
+            (detail.files || []).slice(0, 10).forEach((f) => changedFiles.add(f.filename));
+          }
+        } catch {
+          // Ignore per-commit detail timeout
+        }
+      }
+    }
+
+    if (prsRes.ok) {
+      const pJson = (await prsRes.json()) as {
+        number: number;
+        title: string;
+        state: string;
+        merged_at?: string | null;
+        html_url?: string;
+      }[];
+      for (const p of pJson) {
+        pullRequests.push({
+          number: p.number,
+          title: p.title,
+          state: p.merged_at ? "merged" : p.state,
+          mergedAt: p.merged_at,
+          url: p.html_url,
+        });
+      }
+    }
+
+    return {
+      connected: true,
+      repoFullName: repo.fullName,
+      branch: repo.defaultBranch || "main",
+      commits,
+      pullRequests,
+      changedFiles: Array.from(changedFiles),
+      syncLogEvents,
+      note: `Retrieved ${commits.length} commits and ${pullRequests.length} pull requests from ${repo.fullName}.`,
+    };
+  } catch {
+    return {
+      connected: true,
+      repoFullName: repo.fullName,
+      branch: repo.defaultBranch || "main",
+      commits,
+      pullRequests,
+      changedFiles: [],
+      syncLogEvents,
+      note: `Connected to ${repo.fullName}; live GitHub API timed out, using portal sync logs.`,
+    };
+  }
+}

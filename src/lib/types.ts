@@ -274,6 +274,9 @@ export interface WorkSubmission {
   projectId: string | null;
   departmentId: string | null;
   submissionDate: string;
+  dayNumber?: number;
+  extractedText?: string;
+  keyFacts?: string[];
   attachments: ProjectAttachment[];
   githubReference?: string;
   reviewStatus: SubmissionReviewStatus;
@@ -288,11 +291,14 @@ export interface DailyReport {
   id: string;
   employeeId: string;
   reportDate: string;
+  dayNumber?: number;
   accomplishments: string;
   plannedNext: string;
   blockers: string;
   confidence: number;
   attachmentName?: string;
+  extractedText?: string;
+  keyFacts?: string[];
   githubReference?: string;
   createdAt: string;
 }
@@ -739,6 +745,53 @@ export interface SocialPost {
   createdAt: string;
 }
 
+export interface CorporateReportSection {
+  id: string;
+  heading: string;
+  content: string;
+}
+
+export interface CorporateReportSourceRef {
+  label: string;
+  type: "submission" | "daily_report" | "github" | "research";
+  detail: string;
+  url?: string;
+}
+
+export interface CorporateReport {
+  id: string;
+  title: string;
+  prompt: string;
+  reportingPeriod: string;
+  dayFrom?: number | null;
+  dayTo?: number | null;
+  detailLevel: "executive" | "technical";
+  status: "draft" | "approved";
+  version: number;
+  parentReportId?: string;
+  generatedBy: string;
+  generatedByName: string;
+  sections: CorporateReportSection[];
+  sourceSubmissionIds: string[];
+  sourceDailyReportIds: string[];
+  sourceRefs: CorporateReportSourceRef[];
+  githubSummary?: {
+    repoFullName: string | null;
+    commitsCount: number;
+    prsCount: number;
+    note: string;
+  };
+  followUps: {
+    id: string;
+    question: string;
+    answer: string;
+    sources: string[];
+    createdAt: string;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface NetraDatabase {
   meta: {
     bootstrapConsumed: boolean;
@@ -769,6 +822,7 @@ export interface NetraDatabase {
   employeeBadges: { employeeId: string; badgeId: string; awardedAt: string }[];
   recognitions: EmployeeRecognition[];
   socialPosts?: SocialPost[];
+  corporateReports?: CorporateReport[];
   channels: ConnectChannel[];
   messages: ConnectMessage[];
   meetings: Meeting[];

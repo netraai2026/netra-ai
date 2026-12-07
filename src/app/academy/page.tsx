@@ -10,6 +10,7 @@ import {
   Link2,
   PlayCircle,
   Plus,
+  Search,
   Trash2,
   X,
   Youtube,
@@ -56,6 +57,7 @@ export default function AcademyPage() {
   const { notify } = useNetraApp();
 
   const [selectedTrack, setSelectedTrack] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [showNew, setShowNew] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
@@ -77,11 +79,25 @@ export default function AcademyPage() {
 
   const filteredCourses = useMemo(() => {
     if (!data) return [];
-    if (selectedTrack === "All") return data.courses;
-    return data.courses.filter(
-      (c) => (c.departmentTrack || c.track || "General").toLowerCase() === selectedTrack.toLowerCase()
-    );
-  }, [data, selectedTrack]);
+    const q = searchQuery.trim().toLowerCase();
+    return data.courses.filter((c) => {
+      if (
+        selectedTrack !== "All" &&
+        (c.departmentTrack || c.track || "General").toLowerCase() !== selectedTrack.toLowerCase()
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        c.title.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        (c.departmentTrack || c.track || "").toLowerCase().includes(q) ||
+        c.lessons.some(
+          (l) => l.title.toLowerCase().includes(q) || l.content.toLowerCase().includes(q)
+        )
+      );
+    });
+  }, [data, selectedTrack, searchQuery]);
 
   function parseResourceLinks(raw: string) {
     return raw
@@ -224,8 +240,18 @@ export default function AcademyPage() {
             </button>
           </div>
 
-          {/* Department / Track Filter Strip */}
-          <div className="flex flex-wrap gap-2">
+          {/* Search & Department Filter Strip */}
+          <div className="space-y-3">
+            <div className="relative max-w-md">
+              <Search className="w-4 h-4 text-[#929292] absolute left-3.5 top-2.5" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search courses, YouTube playlists, topics, or tracks..."
+                className="w-full bg-[#121216] border border-[#BFC2C7]/20 rounded-xl pl-10 pr-4 py-2 text-[13px] text-white placeholder-[#7A7A86] focus:outline-none focus:border-[#D7193F]/50"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
             {availableTracks.map((track) => (
               <button
                 key={track}
@@ -240,6 +266,7 @@ export default function AcademyPage() {
                 {track}
               </button>
             ))}
+            </div>
           </div>
 
           {showNew && (

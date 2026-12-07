@@ -171,6 +171,7 @@ export function PortalShell({
       group: n.group,
     }));
     const extras = [
+      { label: "AI Corporate Report Generator", route: "/reports", group: "INTELLIGENCE" },
       { label: "Notifications", route: "/notifications", group: "PERSONAL" },
       { label: "My Profile", route: "/profile", group: "PERSONAL" },
       { label: "Security & Settings", route: "/settings", group: "PERSONAL" },

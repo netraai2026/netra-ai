@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, Plus, GitBranch, CheckCircle2, Upload, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { FileText, Plus, GitBranch, CheckCircle2, Upload, Trash2, Sparkles } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import {
   PageTransition,
@@ -32,6 +33,7 @@ export default function SubmissionsPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [submissionType, setSubmissionType] = useState<SubmissionType>("development_progress");
+  const [dayNumber, setDayNumber] = useState("");
   const [projectId, setProjectId] = useState("");
   const [githubReference, setGithubReference] = useState("");
   const [attachmentName, setAttachmentName] = useState("");
@@ -80,6 +82,7 @@ export default function SubmissionsPage() {
           title,
           description,
           submissionType,
+          dayNumber: dayNumber ? Number(dayNumber) : undefined,
           projectId: projectId || null,
           githubReference: githubReference || undefined,
           attachmentNames: attachmentName && !uploadedFile ? [attachmentName] : [],
@@ -93,6 +96,7 @@ export default function SubmissionsPage() {
       }
       setTitle("");
       setDescription("");
+      setDayNumber("");
       setGithubReference("");
       setAttachmentName("");
       setUploadedFile(null);
@@ -162,13 +166,21 @@ export default function SubmissionsPage() {
                 Work Submissions & Reviews
               </h1>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowNew((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-white font-display font-semibold text-[12.5px]"
-            >
-              <Plus className="w-4 h-4" /> New Submission
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/reports"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#17171C] border border-[#BFC2C7]/25 hover:border-white text-white font-display font-semibold text-[12.5px]"
+              >
+                <Sparkles className="w-4 h-4 text-[#D7193F]" /> AI Corporate Report Generator
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowNew((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D7193F] hover:bg-[#B81435] text-white font-display font-semibold text-[12.5px]"
+              >
+                <Plus className="w-4 h-4" /> New Submission
+              </button>
+            </div>
           </div>
 
           {showNew && (
@@ -204,6 +216,15 @@ export default function SubmissionsPage() {
                     </option>
                   ))}
                 </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={dayNumber}
+                  onChange={(e) => setDayNumber(e.target.value)}
+                  placeholder="Day # (e.g. 1, 2)"
+                  className="bg-[#121215] border border-[#BFC2C7]/20 rounded-xl px-3 py-2 text-[13px] text-white"
+                />
                 <input
                   value={githubReference}
                   onChange={(e) => setGithubReference(e.target.value)}
@@ -264,6 +285,7 @@ export default function SubmissionsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <FileText className="w-4 h-4 text-[#BFC2C7]" />
                         <span className="font-mono text-[11px] text-[#929292] uppercase">
+                          {sub.dayNumber ? `DAY ${String(sub.dayNumber).padStart(2, "0")} · ` : ""}
                           {sub.submissionType.replace("_", " ")} · {sub.submissionDate}
                         </span>
                         <StatusBadge label={sub.reviewStatus.replace("_", " ")} tone={tone} />
