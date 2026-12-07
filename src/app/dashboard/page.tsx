@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatINR } from "@/lib/format";
+import { CyberGlobe } from "@/components/visuals/cyber-globe";
 import {
   Bar,
   BarChart,
@@ -255,6 +256,15 @@ export default function CommandCentrePage() {
               </SpotlightCard>
             </StaggerCard>
           </StaggerGrid>
+
+          {/* 3D Infrastructure & Security Posture Globe */}
+          <SpotlightCard className="p-5">
+            <CyberGlobe
+              activeProjects={stats.activeProjects}
+              totalTasks={stats.pendingTasks + stats.overdueTasks}
+              overdueTasks={stats.overdueTasks}
+            />
+          </SpotlightCard>
 
           {/* Charts + Security Radar */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

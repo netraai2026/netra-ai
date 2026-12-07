@@ -25,6 +25,12 @@ export default function GitHubHubPage() {
   } | null>(null);
   const [repos, setRepos] = useState<GitHubRepository[]>([]);
   const [logs, setLogs] = useState<GitHubSyncLog[]>([]);
+  const [liveActivity, setLiveActivity] = useState<{
+    commits: { sha: string; message: string; author: string; date: string; url?: string }[];
+    pullRequests: { number: number; title: string; state: string; url?: string }[];
+    changedFiles: string[];
+    note: string;
+  } | null>(null);
   const [repoName, setRepoName] = useState("");
   const [branch, setBranch] = useState("main");
   const [githubToken, setGithubToken] = useState("");
@@ -41,6 +47,8 @@ export default function GitHubHubPage() {
         if (d.config?.branch) setBranch(d.config.branch);
         setRepos(d.repositories || []);
         setLogs(d.syncLogs || []);
+        setLiveActivity(d.liveActivity || null);
+        setLiveActivity(d.liveActivity || null);
       }
     } finally {
       setLoading(false);
@@ -58,6 +66,8 @@ export default function GitHubHubPage() {
         if (d.config?.branch) setBranch(d.config.branch);
         setRepos(d.repositories || []);
         setLogs(d.syncLogs || []);
+        setLiveActivity(d.liveActivity || null);
+        setLiveActivity(d.liveActivity || null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -266,6 +276,49 @@ export default function GitHubHubPage() {
                 </SpotlightCard>
               ))}
             </div>
+          )}
+
+          {liveActivity && (liveActivity.commits.length > 0 || liveActivity.pullRequests.length > 0) && (
+            <SpotlightCard className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display font-semibold text-white">Live Repository Commits & Pull Requests</h2>
+                <span className="text-[11px] font-mono text-[#929292]">
+                  Commit ≠ Verified Runtime Test · PR ≠ Merged
+                </span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="text-[11px] font-mono uppercase text-[#929292]">
+                    Recent Commits ({liveActivity.commits.length})
+                  </div>
+                  {liveActivity.commits.slice(0, 6).map((c) => (
+                    <div key={c.sha} className="rounded-xl bg-[#121215] p-3 text-[12px] flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-white truncate">{c.message}</div>
+                        <div className="text-[11px] font-mono text-[#929292]">
+                          {c.sha} · {c.author} · {c.date}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <div className="text-[11px] font-mono uppercase text-[#929292]">
+                    Pull Requests ({liveActivity.pullRequests.length})
+                  </div>
+                  {liveActivity.pullRequests.length === 0 ? (
+                    <p className="text-[12px] text-[#929292]">No pull requests found.</p>
+                  ) : (
+                    liveActivity.pullRequests.slice(0, 6).map((pr) => (
+                      <div key={pr.number} className="rounded-xl bg-[#121215] p-3 text-[12px] flex items-center justify-between gap-2">
+                        <span className="text-white truncate">#{pr.number} {pr.title}</span>
+                        <StatusBadge label={pr.state} tone={pr.state === "merged" ? "success" : "titanium"} />
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </SpotlightCard>
           )}
 
           <SpotlightCard className="p-5 space-y-2.5">

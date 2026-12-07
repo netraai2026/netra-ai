@@ -103,6 +103,21 @@ body {
   height: 24px !important;
 }
 
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
 .react-flow__controls-button:hover {
   background: #1c1c22 !important;
   color: #f4f4f5 !important;

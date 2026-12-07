@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { appendAuditLog, requirePermission, requireUser } from "@/lib/server/auth";
-import { getStoredGitHubConnection } from "@/lib/server/github-sync";
+import { fetchConnectedGitHubActivity, getStoredGitHubConnection } from "@/lib/server/github-sync";
 import { hydrateDb, mutateDb, readDb } from "@/lib/server/store";
 
 export async function GET() {
@@ -11,6 +11,7 @@ export async function GET() {
 
   const db = readDb();
   const conn = getStoredGitHubConnection(db);
+  const liveActivity = conn.connected ? await fetchConnectedGitHubActivity() : null;
   return NextResponse.json({
     config: {
       configured: conn.connected,
@@ -21,6 +22,7 @@ export async function GET() {
     },
     repositories: db.githubRepos,
     syncLogs: db.githubSyncLogs,
+    liveActivity,
   });
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { ExternalLink, FlaskConical, Plus, ShieldCheck, Upload } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, FlaskConical, Plus, Search, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { PortalShell } from "@/components/shell/portal-shell";
 import { PageTransition, SkeletonBlock, SpotlightCard, StatusBadge } from "@/components/ui/motion-primitives";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -12,6 +13,7 @@ export default function ResearchWorkspacePage() {
   const { notify } = useNetraApp();
 
   const [title, setTitle] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [objective, setObjective] = useState("");
   const [researchType, setResearchType] = useState<"cybersecurity" | "ai_ml" | "market" | "competitor" | "technical">("cybersecurity");
   const [findingTitle, setFindingTitle] = useState<Record<string, string>>({});
@@ -104,9 +106,17 @@ export default function ResearchWorkspacePage() {
                 NETRA Research Workspace
               </h1>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141A17] border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
-              <ShieldCheck className="w-3.5 h-3.5" /> Defensive & Responsible Disclosure Scope
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/reports"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#D7193F] text-white font-semibold text-[12px]"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Open AI Report Studio
+              </Link>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141A17] border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5" /> Defensive & Responsible Disclosure Scope
+              </span>
+            </div>
           </div>
 
           <SpotlightCard className="p-5">
@@ -128,8 +138,30 @@ export default function ResearchWorkspacePage() {
             </form>
           </SpotlightCard>
 
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-[#929292] absolute left-3.5 top-2.5" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search research projects & findings..."
+              className="w-full bg-[#121215] border border-[#BFC2C7]/20 rounded-xl pl-10 pr-4 py-2 text-[13px] text-white"
+            />
+          </div>
+
           <div className="space-y-4">
-            {data.researchProjects.map((rp) => (
+            {data.researchProjects
+              .filter((rp) => {
+                const q = searchQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  rp.title.toLowerCase().includes(q) ||
+                  rp.objective.toLowerCase().includes(q) ||
+                  rp.findings.some(
+                    (f) => f.title.toLowerCase().includes(q) || f.summary.toLowerCase().includes(q)
+                  )
+                );
+              })
+              .map((rp) => (
               <SpotlightCard key={rp.id} className="p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

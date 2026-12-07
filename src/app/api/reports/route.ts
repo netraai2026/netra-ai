@@ -11,7 +11,7 @@ import {
   fetchConnectedGitHubActivity,
   GitHubActivitySnapshot,
 } from "@/lib/server/github-sync";
-import { hydrateDb, mutateDb, readDb } from "@/lib/server/store";
+import { hydrateDb, mutateDb } from "@/lib/server/store";
 import {
   CorporateReport,
   CorporateReportSection,
