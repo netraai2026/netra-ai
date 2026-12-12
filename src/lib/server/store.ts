@@ -116,17 +116,26 @@ async function persistToSupabase(db: NetraDatabase): Promise<void> {
   try {
     const supabase = createSupabaseAdminClient();
     if (!supabase) return;
-    await supabase.from("portal_settings").upsert(
+    // Strip any null bytes (\u0000) that PostgreSQL jsonb rejects
+    const sanitized = JSON.parse(
+      JSON.stringify(db).replace(/\\u0000/g, "")
+    ) as NetraDatabase;
+    const { error } = await supabase.from("portal_settings").upsert(
       {
         key: SUPABASE_STATE_KEY,
-        value: db,
+        value: sanitized,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "key" }
     );
     globalForNetra.__netraLastHydrateMs = Date.now();
-  } catch {
-    // Graceful fallback if table hasn't been migrated yet
+    globalForNetra.__netraSupabaseStatus = error
+      ? `upsert_error:${error.message}`
+      : "connected";
+  } catch (e) {
+    globalForNetra.__netraSupabaseStatus = `persist_exception:${
+      e instanceof Error ? e.message : "unknown"
+    }`;
   }
 }
 

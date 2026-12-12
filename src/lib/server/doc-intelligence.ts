@@ -114,7 +114,12 @@ export function extractTextFromBase64File(fileName: string, base64Content: strin
         .trim();
     }
 
-    return extracted.slice(0, 16000);
+    return extracted
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD]/g, " ")
+      .replace(/[\uD800-\uDFFF]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 16000);
   } catch {
     return "";
   }

@@ -299,11 +299,21 @@ export default function SubmissionsPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {sub.githubReference && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121215] border border-[#BFC2C7]/15 font-mono text-[11px] text-[#BFC2C7]">
-                          <GitBranch className="w-3.5 h-3.5" /> {sub.githubReference}
-                        </span>
-                      )}
+                      {sub.githubReference &&
+                        (sub.githubReference.startsWith("http") ? (
+                          <a
+                            href={sub.githubReference}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121215] border border-emerald-500/30 font-mono text-[11px] text-emerald-300 hover:underline"
+                          >
+                            <GitBranch className="w-3.5 h-3.5" /> View in GitHub
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#121215] border border-[#BFC2C7]/15 font-mono text-[11px] text-[#BFC2C7]">
+                            <GitBranch className="w-3.5 h-3.5" /> {sub.githubReference}
+                          </span>
+                        ))}
                       {(canReview || sub.employeeId === data.user.id) && (
                         <button
                           type="button"
